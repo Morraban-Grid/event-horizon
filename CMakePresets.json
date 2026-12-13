@@ -3,12 +3,65 @@
   "configurePresets": [
     {
       "name": "default",
+      "displayName": "Release build",
       "binaryDir": "${sourceDir}/build/default",
       "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" }
+    },
+    {
+      "name": "serial",
+      "displayName": "Release build without OpenMP",
+      "inherits": "default",
+      "binaryDir": "${sourceDir}/build/serial",
+      "cacheVariables": { "EH_ENABLE_OPENMP": "OFF" }
+    },
+    {
+      "name": "bench",
+      "displayName": "Release build with benchmarks",
+      "inherits": "default",
+      "binaryDir": "${sourceDir}/build/bench",
+      "cacheVariables": { "EH_BUILD_BENCHMARKS": "ON" }
+    },
+    {
+      "name": "asan",
+      "displayName": "AddressSanitizer + UndefinedBehaviorSanitizer",
+      "binaryDir": "${sourceDir}/build/asan",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "CMAKE_CXX_FLAGS": "-fsanitize=address,undefined -fno-omit-frame-pointer"
+      }
+    },
+    {
+      "name": "tsan",
+      "displayName": "ThreadSanitizer (OpenMP off: libgomp is not instrumented)",
+      "binaryDir": "${sourceDir}/build/tsan",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "EH_ENABLE_OPENMP": "OFF",
+        "CMAKE_CXX_FLAGS": "-fsanitize=thread -fno-omit-frame-pointer"
+      }
     }
   ],
-  "buildPresets": [{ "name": "default", "configurePreset": "default" }],
+  "buildPresets": [
+    { "name": "default", "configurePreset": "default" },
+    { "name": "serial", "configurePreset": "serial" },
+    { "name": "bench", "configurePreset": "bench" },
+    { "name": "asan", "configurePreset": "asan" },
+    { "name": "tsan", "configurePreset": "tsan" }
+  ],
   "testPresets": [
-    { "name": "default", "configurePreset": "default", "output": { "outputOnFailure": true } }
+    { "name": "default", "configurePreset": "default", "output": { "outputOnFailure": true } },
+    { "name": "serial", "configurePreset": "serial", "output": { "outputOnFailure": true } },
+    {
+      "name": "asan",
+      "configurePreset": "asan",
+      "output": { "outputOnFailure": true },
+      "environment": { "UBSAN_OPTIONS": "print_stacktrace=1:halt_on_error=1" }
+    },
+    {
+      "name": "tsan",
+      "configurePreset": "tsan",
+      "output": { "outputOnFailure": true },
+      "environment": { "TSAN_OPTIONS": "halt_on_error=1" }
+    }
   ]
 }

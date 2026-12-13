@@ -11,4 +11,6 @@ Results are bitwise reproducible for a fixed thread count and seed. Across
 thread counts they must match within a documented tolerance.
 
 ## Consequences
-Tests compare across thread counts with tolerances, not exact equality.
+Tests compare energies across thread counts with tolerances. Accelerations turned
+out to be bitwise identical for any thread count (see ADR 0004), and tests assert
+exact equality for them.

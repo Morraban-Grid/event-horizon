@@ -1,8 +1,15 @@
 name: CI
-on: [push, pull_request]
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
 jobs:
   build:
+    name: build and test (${{ matrix.os }})
     strategy:
+      fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
@@ -11,3 +18,38 @@ jobs:
       - run: cmake --preset default
       - run: cmake --build --preset default --config Release
       - run: ctest --preset default -C Release
+
+  serial:
+    name: serial fallback (no OpenMP)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cmake --preset serial
+      - run: cmake --build --preset serial
+      - run: ctest --preset serial
+
+  sanitizers:
+    name: sanitizers (${{ matrix.preset }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        preset: [asan, tsan]
+    steps:
+      - uses: actions/checkout@v4
+      # Recent kernels use more ASLR entropy than ThreadSanitizer supports.
+      - name: Lower ASLR entropy for ThreadSanitizer
+        run: sudo sysctl vm.mmap_rnd_bits=28
+      - run: cmake --preset ${{ matrix.preset }}
+      - run: cmake --build --preset ${{ matrix.preset }}
+      - run: ctest --preset ${{ matrix.preset }}
+
+  benchmarks:
+    name: benchmarks compile
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cmake --preset bench
+      - run: cmake --build --preset bench
+      - name: Smoke-run the scaling report
+        run: ./build/bench/benchmarks/eh_scaling 2000 1

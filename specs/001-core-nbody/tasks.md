@@ -34,9 +34,9 @@ Legend: [ ] todo, [x] done. Each task lists the spec items it satisfies.
 - [x] T19. Test: figure-eight periodicity, momentum conservation. (A3, A4)
 
 ## Milestone 7: Quality
-- [ ] T20. Strong-scaling benchmark. (A5)
-- [ ] T21. CI jobs for ASan, UBSan, TSan. (A6, N3)
-- [ ] T22. Document usage in README and finalize ADRs.
+- [x] T20. Strong-scaling benchmark. (A5; 8-thread target still unverified, see spec)
+- [x] T21. CI jobs for ASan, UBSan, TSan. (A6, N3)
+- [x] T22. Document usage in README and finalize ADRs.
 
 ## Project-wide reminder
 - [ ] FINAL. After v0.4 (renderer), add screenshots of planets, stars and black

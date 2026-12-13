@@ -1,0 +1,113 @@
+// Spec 001, N4: no heap allocation per step in the integration loop and no
+// allocation per snapshot in the async writer, once buffers are warmed up.
+//
+// The global allocation functions are replaced for this test binary so that
+// every allocation, from any thread, is counted while a probe is active.
+
+#include <atomic>
+#include <catch2/catch_test_macros.hpp>
+#include <cstdlib>
+#include <memory>
+#include <new>
+
+#include "io/async_writer.hpp"
+#include "orbit_helpers.hpp"
+#include "physics/diagnostics.hpp"
+#include "physics/integrators.hpp"
+#include "random_helpers.hpp"
+
+namespace {
+
+std::atomic<bool> g_counting{false};
+std::atomic<long> g_allocations{0};
+
+void* counted_alloc(std::size_t size) {
+    if (g_counting.load(std::memory_order_relaxed)) {
+        g_allocations.fetch_add(1, std::memory_order_relaxed);
+    }
+    if (void* p = std::malloc(size ? size : 1)) return p;
+    throw std::bad_alloc();
+}
+
+/// Counts allocations made (by any thread) while it is alive.
+class AllocationProbe {
+public:
+    AllocationProbe() {
+        g_allocations = 0;
+        g_counting = true;
+    }
+    ~AllocationProbe() { g_counting = false; }
+    long count() const { return g_allocations.load(); }
+};
+
+}  // namespace
+
+void* operator new(std::size_t size) { return counted_alloc(size); }
+void* operator new[](std::size_t size) { return counted_alloc(size); }
+void operator delete(void* p) noexcept { std::free(p); }
+void operator delete[](void* p) noexcept { std::free(p); }
+void operator delete(void* p, std::size_t) noexcept { std::free(p); }
+void operator delete[](void* p, std::size_t) noexcept { std::free(p); }
+
+namespace {
+
+class NullSink : public eh::SnapshotSink {
+public:
+    void write(const eh::SnapshotFrame&) override {}
+    void flush() override {}
+};
+
+template <class Integrator>
+long allocations_over_steps(int threads) {
+    eh::Bodies bodies = eh::testing::make_cluster(300, 3);
+    eh::GravityParams params;
+    params.softening = 0.05;
+    params.threads = threads;
+
+    eh::Accelerations acc;
+    eh::compute_accelerations(bodies, params, acc);
+    Integrator integrator;
+    // Warm-up: first steps may size internal buffers and start worker threads.
+    for (int i = 0; i < 3; ++i) {
+        integrator.step(bodies, acc, params, 1e-3);
+        eh::compute_diagnostics(bodies, params);
+    }
+
+    AllocationProbe probe;
+    for (int i = 0; i < 50; ++i) {
+        integrator.step(bodies, acc, params, 1e-3);
+        eh::compute_diagnostics(bodies, params);
+    }
+    return probe.count();
+}
+
+}  // namespace
+
+TEST_CASE("N4: Leapfrog steps do not allocate", "[allocations][N4]") {
+    CHECK(allocations_over_steps<eh::Leapfrog>(1) == 0);
+    CHECK(allocations_over_steps<eh::Leapfrog>(4) == 0);
+}
+
+TEST_CASE("N4: Velocity Verlet steps do not allocate", "[allocations][N4]") {
+    CHECK(allocations_over_steps<eh::VelocityVerlet>(1) == 0);
+    CHECK(allocations_over_steps<eh::VelocityVerlet>(4) == 0);
+}
+
+TEST_CASE("N4: queuing snapshots does not allocate", "[allocations][N4]") {
+    const eh::Bodies bodies = eh::testing::make_cluster(500, 1);
+    eh::AsyncSnapshotWriter writer(std::make_unique<NullSink>(), bodies.size(), 4);
+
+    for (std::uint64_t i = 0; i < 8; ++i) writer.write(i, 0.0, bodies);  // warm-up
+
+    AllocationProbe probe;
+    for (std::uint64_t i = 0; i < 200; ++i) writer.write(i, 0.0, bodies);
+    writer.close();
+    CHECK(probe.count() == 0);
+}
+
+TEST_CASE("N4 probe control: the probe does detect allocations", "[allocations][N4]") {
+    AllocationProbe probe;
+    auto* leak_check = new int[16];
+    delete[] leak_check;
+    CHECK(probe.count() >= 1);
+}

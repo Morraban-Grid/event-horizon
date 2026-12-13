@@ -1,6 +1,6 @@
 # 001 - Core N-body simulation (v0.1)
 
-Status: Draft (ready for review)
+Status: Implemented (v0.1)
 
 ## 1. Summary
 
@@ -80,6 +80,9 @@ Barnes-Hut, adaptive time steps, GPU.
   after 1e6 steps was ~2.7e-12 absolute, i.e. floating-point round-off.)
 - A5. Performance: N = 10,000 bodies, speedup >= 5x with 8 threads vs. 1 thread
   on an 8+ core machine (recorded by the benchmark, not a hard CI gate).
+  Measured so far on a 4-thread machine: 1.96x with 2 threads and 3.81x with 4
+  threads (95% efficiency). The 8-thread target has **not been verified** yet
+  because no 8-core machine was available; run `eh_scaling 10000` on one.
 - A6. The unit tests pass under ASan, UBSan and TSan.
 - A7. Binary snapshots round-trip: write then read yields identical data.
 - A8. Every invalid-input case in N5 has a test asserting the error.

@@ -1,5 +1,6 @@
 #include "physics/diagnostics.hpp"
 
+#include <array>
 #include <cmath>
 #include <vector>
 
@@ -25,7 +26,16 @@ double potential_energy(const Bodies& bodies, const GravityParams& params) {
     const double* py = bodies.py().data();
     const double* pz = bodies.pz().data();
 
-    std::vector<double> partial(static_cast<std::size_t>(nt), 0.0);
+    // Partial sums live on the stack for any realistic thread count, so a
+    // diagnostics call does not allocate (spec 001, N4).
+    constexpr std::size_t kInlineThreads = 64;
+    std::array<double, kInlineThreads> inline_partial{};
+    std::vector<double> heap_partial;
+    double* partial = inline_partial.data();
+    if (static_cast<std::size_t>(nt) > kInlineThreads) {
+        heap_partial.assign(static_cast<std::size_t>(nt), 0.0);
+        partial = heap_partial.data();
+    }
     for_each_logical_thread(nt, [&](int t) {
         double u = 0.0;
         for (std::size_t i = static_cast<std::size_t>(t); i < n; i += static_cast<std::size_t>(nt)) {
@@ -44,7 +54,7 @@ double potential_energy(const Bodies& bodies, const GravityParams& params) {
     });
 
     double total = 0.0;
-    for (double u : partial) total += u;
+    for (int t = 0; t < nt; ++t) total += partial[t];
     return -params.G * total;
 }
 

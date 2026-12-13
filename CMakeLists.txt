@@ -7,9 +7,14 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 option(EH_BUILD_TESTS "Build tests" ON)
+option(EH_BUILD_BENCHMARKS "Build benchmarks" OFF)
 option(EH_ENABLE_OPENMP "Parallelize with OpenMP when available" ON)
 
 add_subdirectory(src)
+
+if(EH_BUILD_BENCHMARKS)
+    add_subdirectory(benchmarks)
+endif()
 
 if(EH_BUILD_TESTS)
     include(CTest)

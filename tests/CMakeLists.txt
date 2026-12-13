@@ -20,12 +20,13 @@ add_executable(eh_tests
     test_simulation.cpp
     test_cluster.cpp
     test_shipped_scenarios.cpp
+    test_allocations.cpp
 )
 target_link_libraries(eh_tests PRIVATE eh_core Catch2::Catch2WithMain)
 target_compile_definitions(eh_tests PRIVATE EH_SCENARIOS_DIR="${PROJECT_SOURCE_DIR}/scenarios")
 
 include(Catch)
-catch_discover_tests(eh_tests)
+catch_discover_tests(eh_tests DISCOVERY_MODE PRE_TEST)
 
 # Command-line interface, exercised as a real process.
 add_test(NAME cli_version COMMAND event-horizon --version)
