@@ -92,6 +92,16 @@ public:
     /// eta * min_i |a| / |j| is used instead. Bodies whose criterion is 0/0
     /// (for example one at rest with no neighbours) impose no limit; the result
     /// is +infinity when no body imposes one.
+    /// Forgets the cached derivatives and the snap and crackle. Call it after the
+    /// number of bodies changes (merges). Capacity is kept.
+    void reset() {
+        a0_.reset(0);
+        j0_.reset(0);
+        snap_.reset(0);
+        crackle_.reset(0);
+        have_snap_ = false;
+    }
+
     double suggest_step(const Accelerations& acc, const Jerks& jerk, double eta) const {
         const std::size_t n = acc.size();
         double best = std::numeric_limits<double>::infinity();
@@ -166,45 +176,76 @@ public:
     template <JerkForceModel F>
     std::size_t advance_to(double target_time, Bodies& bodies, Accelerations& acc, Jerks& jerk,
                            const F& force) {
-        if (!started_) throw ValidationError("adaptive stepper was not started");
-        if (!std::isfinite(target_time) || target_time < time_) {
-            throw ValidationError("target time must be finite and not before the current time");
-        }
+        return advance_to(target_time, bodies, acc, jerk, force,
+                          [](const Bodies&) { return std::numeric_limits<double>::infinity(); });
+    }
 
+    /// Same, with an extra upper bound on every step: `step_limit(bodies)` returns
+    /// the largest step allowed for the current state (+infinity for none), for
+    /// example collision_step_limit.
+    template <JerkForceModel F, class Limit>
+    std::size_t advance_to(double target_time, Bodies& bodies, Accelerations& acc, Jerks& jerk,
+                           const F& force, Limit&& step_limit) {
+        check_target(target_time);
         std::size_t taken = 0;
         while (time_ < target_time) {
-            const double wanted = std::min(next_dt_, max_dt_);
-            if (!(wanted >= 1e-12 * max_dt_)) {
-                throw Error("time step underflow: the Aarseth criterion demands dt = " +
-                            std::to_string(wanted) + " (a singular close encounter?)");
-            }
-
-            const double remaining = target_time - time_;
-            double dt = wanted;
-            bool reaches_target = false;
-            if (dt >= remaining) {
-                dt = remaining;
-                reaches_target = true;
-            } else if (dt > 0.5 * remaining) {
-                dt = 0.5 * remaining;  // avoid a sliver step afterwards
-            }
-
-            hermite_.step(bodies, acc, jerk, force, dt);
-            time_ = reaches_target ? target_time : time_ + dt;
+            step_toward(target_time, bodies, acc, jerk, force, step_limit);
             ++taken;
-            ++steps_;
-            largest_ = std::max(largest_, dt);
-            smallest_ = std::min(smallest_, dt);
-
-            // After a step clipped well below the wanted one, the new criterion is
-            // computed over a very short interval and is noisy: keep the previous one.
-            if (dt >= 0.5 * wanted) {
-                next_dt_ = std::min(max_dt_, hermite_.suggest_step(acc, jerk, eta_));
-            } else {
-                next_dt_ = wanted;
-            }
         }
         return taken;
+    }
+
+    /// Takes exactly one step towards `target_time` (never past it) and returns its
+    /// length. Use it instead of advance_to when something must happen after every
+    /// step, such as collision detection (spec 002 R12): call it in a loop while
+    /// time() < target_time. Same errors as advance_to.
+    template <JerkForceModel F, class Limit>
+    double step_toward(double target_time, Bodies& bodies, Accelerations& acc, Jerks& jerk,
+                       const F& force, Limit&& step_limit) {
+        check_target(target_time);
+        if (time_ >= target_time) return 0.0;
+
+        const double wanted = std::min({next_dt_, max_dt_, static_cast<double>(step_limit(bodies))});
+        if (!(wanted >= 1e-12 * max_dt_)) {
+            throw Error("time step underflow: the step is limited to dt = " +
+                        std::to_string(wanted) + " (a singular close encounter?)");
+        }
+
+        const double remaining = target_time - time_;
+        double dt = wanted;
+        bool reaches_target = false;
+        if (dt >= remaining) {
+            dt = remaining;
+            reaches_target = true;
+        } else if (dt > 0.5 * remaining) {
+            dt = 0.5 * remaining;  // avoid a sliver step afterwards
+        }
+
+        hermite_.step(bodies, acc, jerk, force, dt);
+        time_ = reaches_target ? target_time : time_ + dt;
+        ++steps_;
+        largest_ = std::max(largest_, dt);
+        smallest_ = std::min(smallest_, dt);
+
+        // After a step clipped well below the wanted one, the new criterion is
+        // computed over a very short interval and is noisy: keep the previous one.
+        if (dt >= 0.5 * wanted) {
+            next_dt_ = std::min(max_dt_, hermite_.suggest_step(acc, jerk, eta_));
+        } else {
+            next_dt_ = wanted;
+        }
+        return dt;
+    }
+
+    /// Re-primes the derivatives for the current bodies without touching time or
+    /// statistics. Call it after the bodies changed (merges and compaction).
+    template <JerkForceModel F>
+    void restart(const Bodies& bodies, Accelerations& acc, Jerks& jerk, const F& force) {
+        if (!started_) throw ValidationError("adaptive stepper was not started");
+        bodies.validate();
+        hermite_.reset();
+        force.compute(bodies, acc, jerk);
+        next_dt_ = std::min(max_dt_, hermite_.suggest_step(acc, jerk, eta_));
     }
 
     double time() const { return time_; }
@@ -214,6 +255,13 @@ public:
     double next_step() const { return next_dt_; }
 
 private:
+    void check_target(double target_time) const {
+        if (!started_) throw ValidationError("adaptive stepper was not started");
+        if (!std::isfinite(target_time) || target_time < time_) {
+            throw ValidationError("target time must be finite and not before the current time");
+        }
+    }
+
     Hermite4 hermite_;
     double eta_;
     double max_dt_;

@@ -107,6 +107,10 @@ public:
         step(bodies, acc, DirectForce(params), dt);
     }
 
+    /// Forgets the cached accelerations. Call it after the number of bodies
+    /// changes (merges); the capacity is kept, so nothing is allocated.
+    void reset() { previous_.reset(0); }
+
 private:
     Accelerations previous_;  // reused buffer, avoids per-step allocation
 };

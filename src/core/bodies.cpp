@@ -50,6 +50,39 @@ void Bodies::reserve(std::size_t n) {
     vz_.reserve(n);
 }
 
+std::size_t Bodies::remove_flagged(const std::vector<std::uint8_t>& remove) {
+    if (remove.size() != size()) {
+        throw ValidationError("remove flags must have one entry per body");
+    }
+    const std::size_t n = size();
+    std::size_t kept = 0;
+    for (std::size_t i = 0; i < n; ++i) {
+        if (remove[i]) continue;
+        if (kept != i) {
+            mass_[kept] = mass_[i];
+            radius_[kept] = radius_[i];
+            id_[kept] = id_[i];
+            px_[kept] = px_[i];
+            py_[kept] = py_[i];
+            pz_[kept] = pz_[i];
+            vx_[kept] = vx_[i];
+            vy_[kept] = vy_[i];
+            vz_[kept] = vz_[i];
+        }
+        ++kept;
+    }
+    mass_.resize(kept);
+    radius_.resize(kept);
+    id_.resize(kept);
+    px_.resize(kept);
+    py_.resize(kept);
+    pz_.resize(kept);
+    vx_.resize(kept);
+    vy_.resize(kept);
+    vz_.resize(kept);
+    return n - kept;
+}
+
 void Bodies::validate() const {
     if (empty()) throw ValidationError("simulation needs at least one body");
     for (std::size_t i = 0; i < size(); ++i) {

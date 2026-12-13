@@ -15,6 +15,7 @@
 #include "orbit_helpers.hpp"
 #include "physics/barnes_hut.hpp"
 #include "physics/diagnostics.hpp"
+#include "physics/collisions.hpp"
 #include "physics/hermite.hpp"
 #include "physics/integrators.hpp"
 #include "spatial/octree.hpp"
@@ -170,6 +171,32 @@ TEST_CASE("N3: Hermite4 steps and adaptive advancing do not allocate", "[allocat
         AllocationProbe probe;
         for (int i = 0; i < 20; ++i) stepper.advance_to(t += 0.05, bodies, acc, jerk, force);
         CHECK(probe.count() == 0);
+    }
+}
+
+TEST_CASE("N3: collision detection, merging and the step limiter reach a steady state without allocating",
+          "[allocations][N3][collisions]") {
+    for (auto method : {eh::CollisionMethod::Direct, eh::CollisionMethod::Tree}) {
+        for (int threads : {1, 4}) {
+            INFO("threads = " << threads);
+            eh::Bodies bodies = eh::testing::make_cluster(400, 9);
+            for (auto& r : bodies.radii()) r = 0.2;
+            eh::GravityParams params;
+            params.softening = 0.05;
+            params.threads = threads;
+            eh::CollisionSystem system(method, params);
+
+            system.resolve(bodies);  // warm-up: buffers grow once, here
+            system.resolve(bodies);
+            (void)eh::collision_step_limit(bodies, threads);
+
+            AllocationProbe probe;
+            for (int i = 0; i < 10; ++i) {
+                (void)system.resolve(bodies);  // nothing left to merge: pure detection
+                (void)eh::collision_step_limit(bodies, threads);
+            }
+            CHECK(probe.count() == 0);
+        }
     }
 }
 

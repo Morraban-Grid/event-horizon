@@ -83,7 +83,8 @@ Non-goals (later specs or never):
 
 ### 4.3 Collisions
 
-- R11. Bodies have an optional `radius` (default 0 = point mass, never collides).
+- R11. Bodies have an optional `radius` (default 0 = point mass, never collides,
+  not even with a larger body whose radius covers it).
   Collisions are enabled with `collisions = true` in `[simulation]`.
 - R12. **Detection** runs after every step: every pair with overlapping radii is
   a collision. With `direct` it checks all pairs (parallel); with `barnes_hut`
@@ -99,10 +100,17 @@ Non-goals (later specs or never):
   file order) that never changes. Removing merged bodies preserves the order of
   the survivors.
 - R15. **Close-encounter step limit.** With `direct` force and collisions
-  enabled, the step is limited so that no pair can close more than 1/4 of its
-  current gap `d - r1 - r2` in one step. With `barnes_hut` this limiter is
+  enabled, the step is limited so that no approaching pair can close more than
+  `max(gap/4, (r1+r2)/10)` of its distance in one step, where
+  `gap = d - r1 - r2`. (Milestone 5 amendment: the original text, "1/4 of the
+  gap" alone, was a Zeno paradox: every step would close a quarter of what is
+  left, so the bodies would never touch and the step would shrink forever. The
+  second term lets contact happen within a few steps, with an interpenetration
+  of at most 10% of the sum of radii.) With `barnes_hut` this limiter is
   absent: fast, small bodies can tunnel through each other between steps (a
-  documented limitation, mitigated by choosing `dt`).
+  documented limitation, mitigated by choosing `dt`). Detection and resolution
+  run after **every** integrator step, not only at output times: the limiter
+  prevents skipping the overlap, but only if the overlap is looked at.
 - R16. **Energy bookkeeping.** Each merge adds `E_before - E_after` (total
   energy of the whole system, computed exactly) to a cumulative `lost_energy`.
   Diagnostics report `lost_energy`, and the energy drift is computed on
@@ -235,6 +243,9 @@ values recorded here* (lesson from spec 001, A4).
   1e-4 relative between merges **[calibrate]**.
 - A16. With the close-encounter limiter (R15), two small bodies on a grazing
   fast fly-by that would tunnel with a fixed step still merge.
+  *Verified in milestone 5:* relative speed 100, miss distance 0.3 < 0.4 =
+  r1 + r2, `dt = 0.01`; fixed-step Velocity Verlet produces 0 merges, the
+  limited adaptive stepper produces 1.
 
 ### I/O and quality
 

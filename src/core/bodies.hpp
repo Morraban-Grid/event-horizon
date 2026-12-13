@@ -26,6 +26,12 @@ public:
     /// Reserves capacity for `n` bodies in every array.
     void reserve(std::size_t n);
 
+    /// Removes every body whose flag is non-zero, keeping the order and the ids of
+    /// the others (spec 002 R14). Works in place and never allocates. Ids are not
+    /// reused: bodies added later get fresh ids. Returns the number removed.
+    /// Throws ValidationError if `remove.size() != size()`.
+    std::size_t remove_flagged(const std::vector<std::uint8_t>& remove);
+
     /// Throws ValidationError if there are no bodies or any stored value is
     /// invalid. Call it before starting a simulation.
     void validate() const;

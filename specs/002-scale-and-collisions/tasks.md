@@ -34,12 +34,12 @@ task of their own.
 - [x] T21. Rejection of `hermite4` with `barnes_hut`: compile-time at library level (done); the scenario-level message moves to T28. (R7, A11)
 
 ## Milestone 5: Collisions
-- [ ] T22. Parallel pair detection (direct and octree query) into reusable buffers. (R12, N1)
-- [ ] T23. Deterministic merge resolution, ordering and survivor rules. (R13, R14)
-- [ ] T24. Stable in-place compaction and integrator cache reset. (R14)
-- [ ] T25. Energy bookkeeping, `lost_energy`. (R16)
-- [ ] T26. Close-encounter step limiter for the direct model. (R15, A16)
-- [ ] T27. Tests: head-on merger, conservation, three-body overlap. (A12, A13, A14)
+- [x] T22. Parallel pair detection (direct and octree query) into reusable buffers. (R12, N1)
+- [x] T23. Deterministic merge resolution, ordering and survivor rules. (R13, R14)
+- [x] T24. Stable in-place compaction and integrator cache reset. (R14)
+- [x] T25. Energy bookkeeping, `lost_energy`. (R16)
+- [x] T26. Close-encounter step limiter for the direct model. (R15, A16)
+- [x] T27. Tests: head-on merger, conservation, three-body overlap. (A12, A13, A14)
 
 ## Milestone 6: I/O and driver
 - [ ] T28. Scenario keys, cross-validation and error messages, including the runtime error for `hermite4` with `barnes_hut` naming both. (R5, R7, R9, R17, A11, N4)
