@@ -19,6 +19,8 @@ add_library(eh_core STATIC
     physics/gravity.cpp
     physics/integrators.cpp
     physics/diagnostics.cpp
+    physics/barnes_hut.cpp
+    spatial/octree.cpp
     io/scenario.cpp
     io/csv_writer.cpp
     io/binary_snapshot.cpp

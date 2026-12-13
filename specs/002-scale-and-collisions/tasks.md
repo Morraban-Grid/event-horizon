@@ -11,17 +11,17 @@ task of their own.
 - [x] T4. Test: the full v0.1 suite passes unchanged in behaviour. (A18)
 
 ## Milestone 2: Barnes-Hut
-- [ ] T5. Octree node storage (SoA, reusable) and serial build with depth limit. (R2)
-- [ ] T6. Monopole traversal with Plummer softening and opening criterion. (R3)
-- [ ] T7. `BarnesHutForce` model. (R1, R3)
-- [ ] T8. Tests: `theta = 0` equals direct, error versus theta, coincident bodies. (A1, A2)
-- [ ] T9. Test: momentum behaviour of Barnes-Hut. (A6)
+- [x] T5. Octree node storage (SoA, reusable) and serial build with depth limit. (R2)
+- [x] T6. Monopole traversal with Plummer softening and opening criterion. (R3)
+- [x] T7. `BarnesHutForce` model. (R1, R3)
+- [x] T8. Tests: `theta = 0` equals direct, error versus theta, coincident bodies. (A1, A2)
+- [x] T9. Test: momentum behaviour of Barnes-Hut. (A6)
 
 ## Milestone 3: Parallel build and performance
 - [ ] T10. Parallel Morton keys and deterministic parallel sort. (R4)
 - [ ] T11. Parallel subtree build with serial-reference equivalence test. (R4, A3)
-- [ ] T12. Parallel traversal, bitwise equality across 1/2/4/8 threads. (R4, A3, N1)
-- [ ] T13. No-allocation tests for build and traversal. (N3, A19)
+- [x] T12. Parallel traversal, bitwise equality across 1/2/4/8 threads. (R4, A3, N1)
+- [x] T13. No-allocation tests for build and traversal. (N3, A19)
 - [ ] T14. Benchmarks and scaling report; calibrate A2, A4, A5, A6 and amend the spec with measured values. (A4, A5)
 
 ## Milestone 4: Integrators and adaptive stepping

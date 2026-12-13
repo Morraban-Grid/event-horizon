@@ -149,9 +149,14 @@ values recorded here* (lesson from spec 001, A4).
 
 - A1. `theta = 0` reproduces the direct sum with relative error < 1e-12.
 - A2. RMS relative acceleration error against `direct`, on a 10,000-body
-  uniform cluster: < 2e-2 at `theta = 0.5` and < 5e-3 at `theta = 0.3`
-  **[calibrate]**; the error decreases monotonically for theta in
-  {1.0, 0.7, 0.5, 0.3, 0.1}.
+  uniform cluster (softening 0.05): < 1e-2 at `theta = 0.5` and < 2.5e-3 at
+  `theta = 0.3`; the error decreases monotonically for theta in
+  {1.0, 0.7, 0.5, 0.3, 0.1}. The error is `sqrt(sum |a - a_direct|^2 / sum
+  |a_direct|^2)` (a per-body ratio would blow up near the cluster centre where
+  the force is almost zero).
+  *Calibrated in milestone 2 (2026-12-13), measured:* theta 1.0: 3.6e-2,
+  0.7: 1.3e-2, 0.5: 5.8e-3, 0.3: 1.2e-3, 0.1: 4.3e-5. The initial targets
+  (2e-2 and 5e-3) were loose; the new ones keep about 2x margin.
 - A3. Bitwise identical accelerations for 1, 2, 4 and 8 threads (R4, N1).
 - A4. Single-thread speedup of `barnes_hut` over `direct` at N = 100,000 is at
   least 20x **[calibrate]**; `barnes_hut` is faster than `direct` for
@@ -161,8 +166,10 @@ values recorded here* (lesson from spec 001, A4).
   more threads are recorded when an 8-core machine is available, but are not
   a criterion (lesson from spec 001, A5).
 - A6. With `barnes_hut`, forces are not pairwise antisymmetric, so momentum is
-  *not* conserved to round-off; instead `|P| / sum(m|v|) < 1e-3` over 1,000 steps
-  of a virialized cluster **[calibrate]**. (Spec 001 A4 applies only to `direct`.)
+  *not* conserved to round-off; instead `|P| / sum(m|v|) < 5e-4` over 1,000 steps
+  of a virialized 1,000-body cluster. (Spec 001 A4 applies only to `direct`,
+  which stays below 1e-10 in the same test.)
+  *Calibrated in milestone 2, measured:* 1.3e-4 (initial target 1e-3).
 
 ### Integrators
 

@@ -12,6 +12,7 @@
 
 #include "io/async_writer.hpp"
 #include "orbit_helpers.hpp"
+#include "physics/barnes_hut.hpp"
 #include "physics/diagnostics.hpp"
 #include "physics/integrators.hpp"
 #include "random_helpers.hpp"
@@ -103,6 +104,26 @@ TEST_CASE("N4: queuing snapshots does not allocate", "[allocations][N4]") {
     for (std::uint64_t i = 0; i < 200; ++i) writer.write(i, 0.0, bodies);
     writer.close();
     CHECK(probe.count() == 0);
+}
+
+TEST_CASE("N3: Barnes-Hut tree build and traversal do not allocate", "[allocations][N3]") {
+    for (int threads : {1, 4}) {
+        INFO("threads = " << threads);
+        eh::Bodies bodies = eh::testing::make_cluster(400, 5);
+        eh::GravityParams params;
+        params.softening = 0.05;
+        params.threads = threads;
+        const eh::BarnesHutForce force(params, 0.5);
+
+        eh::Accelerations acc;
+        force.compute(bodies, acc);
+        eh::VelocityVerlet integrator;
+        for (int i = 0; i < 10; ++i) integrator.step(bodies, acc, force, 1e-3);  // warm-up
+
+        AllocationProbe probe;
+        for (int i = 0; i < 50; ++i) integrator.step(bodies, acc, force, 1e-3);
+        CHECK(probe.count() == 0);
+    }
 }
 
 TEST_CASE("N4 probe control: the probe does detect allocations", "[allocations][N4]") {

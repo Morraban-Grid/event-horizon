@@ -20,7 +20,10 @@ src/sim/       time loop with end_time, clipped steps, collisions stage
   so existing call sites change by one line and all v0.1 tests are reused.
 - **Octree layout.** Bodies are sorted by Morton (Z-order) key of their quantized
   position; the sorted order doubles as a cache-friendly traversal order. Nodes are stored
-  in flat arrays (SoA), reused between evaluations (N3). The tree is built from
+  in one flat array of structs in depth-first preorder (a traversal reads every
+  field of a node, so one record per node beats separate arrays), with a `skip`
+  index past each subtree so traversal needs no stack. Reused between
+  evaluations (N3). The tree is built from
   the sorted keys, so it depends only on positions, never on thread count.
 - **Parallel build.** Keys are computed in parallel; sorting uses a deterministic
   stable sort (parallel merge sort on fixed chunk boundaries, or radix sort);
