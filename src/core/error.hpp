@@ -17,4 +17,10 @@ public:
     using Error::Error;
 };
 
+/// Raised when reading or writing a file fails.
+class IoError : public Error {
+public:
+    using Error::Error;
+};
+
 }  // namespace eh

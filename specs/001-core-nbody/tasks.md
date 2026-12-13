@@ -23,10 +23,10 @@ Legend: [ ] todo, [x] done. Each task lists the spec items it satisfies.
 - [x] T12. Test: bitwise reproducibility at fixed thread count. (N1)
 
 ## Milestone 5: I/O
-- [ ] T13. TOML scenario loader with validation. (R7, N5)
-- [ ] T14. CSV snapshot writer. (R5)
-- [ ] T15. Binary snapshot writer and reader. (R5, A7)
-- [ ] T16. Async writer thread with bounded SPSC queue. (R5, N4)
+- [x] T13. TOML scenario loader with validation. (R7, N5)
+- [x] T14. CSV snapshot writer. (R5)
+- [x] T15. Binary snapshot writer and reader. (R5, A7)
+- [x] T16. Async writer thread with bounded SPSC queue. (R5, N4)
 
 ## Milestone 6: CLI and scenarios
 - [ ] T17. CLI (`run`, `--threads`, `--out`, `--version`). (R8)
