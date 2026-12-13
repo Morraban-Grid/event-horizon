@@ -107,7 +107,10 @@ TEST_CASE("N4: queuing snapshots does not allocate", "[allocations][N4]") {
 
 TEST_CASE("N4 probe control: the probe does detect allocations", "[allocations][N4]") {
     AllocationProbe probe;
-    auto* leak_check = new int[16];
-    delete[] leak_check;
+    // Call the allocation function directly and touch the memory: a plain
+    // `new int[16]; delete[]` pair may legally be elided by the compiler.
+    void* volatile block = ::operator new(16);
+    *static_cast<volatile char*>(block) = 1;
+    ::operator delete(block);
     CHECK(probe.count() >= 1);
 }
