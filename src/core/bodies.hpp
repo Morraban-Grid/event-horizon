@@ -23,6 +23,12 @@ public:
     /// particle).
     void add(double mass, const Vec3& position, const Vec3& velocity, double radius = 0.0);
 
+    /// Like add(), but with an explicit id, for restoring saved states. Ids must be
+    /// strictly increasing, which keeps them unique; the next automatic id is
+    /// one above the largest. Throws ValidationError otherwise.
+    void add_with_id(std::uint32_t id, double mass, const Vec3& position, const Vec3& velocity,
+                     double radius = 0.0);
+
     /// Reserves capacity for `n` bodies in every array.
     void reserve(std::size_t n);
 

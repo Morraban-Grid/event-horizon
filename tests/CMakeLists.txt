@@ -27,9 +27,11 @@ add_executable(eh_tests
     test_jerk.cpp
     test_hermite.cpp
     test_collisions.cpp
+    test_driver.cpp
 )
 target_link_libraries(eh_tests PRIVATE eh_core Catch2::Catch2WithMain)
-target_compile_definitions(eh_tests PRIVATE EH_SCENARIOS_DIR="${PROJECT_SOURCE_DIR}/scenarios")
+target_compile_definitions(eh_tests PRIVATE EH_SCENARIOS_DIR="${PROJECT_SOURCE_DIR}/scenarios"
+                                          EH_TEST_DATA_DIR="${PROJECT_SOURCE_DIR}/tests/data")
 
 include(Catch)
 catch_discover_tests(eh_tests DISCOVERY_MODE PRE_TEST)
@@ -58,3 +60,25 @@ set_tests_properties(cli_run_two_body PROPERTIES PASS_REGULAR_EXPRESSION "max re
 add_test(NAME cli_generate_cluster
          COMMAND event-horizon generate-cluster --bodies 5 --seed 1)
 set_tests_properties(cli_generate_cluster PROPERTIES PASS_REGULAR_EXPRESSION "\\[\\[body\\]\\]")
+
+add_test(NAME cli_hermite_with_barnes_hut_fails
+         COMMAND event-horizon run ${PROJECT_SOURCE_DIR}/tests/data/hermite-barnes-hut.toml
+                 --out ${CMAKE_CURRENT_BINARY_DIR}/cli_out_invalid)
+set_tests_properties(cli_hermite_with_barnes_hut_fails PROPERTIES WILL_FAIL TRUE)
+# With PASS_REGULAR_EXPRESSION the exit status is ignored, so this one checks the message
+# (stderr is captured too) and the previous one checks that the run fails.
+add_test(NAME cli_hermite_with_barnes_hut_message
+         COMMAND event-horizon run ${PROJECT_SOURCE_DIR}/tests/data/hermite-barnes-hut.toml
+                 --out ${CMAKE_CURRENT_BINARY_DIR}/cli_out_invalid)
+set_tests_properties(cli_hermite_with_barnes_hut_message PROPERTIES
+                     PASS_REGULAR_EXPRESSION "error: .*hermite4.*barnes_hut")
+
+add_test(NAME cli_zero_diagnostics_interval_fails
+         COMMAND event-horizon run ${PROJECT_SOURCE_DIR}/scenarios/two-body-circular.toml
+                 --diagnostics-interval 0 --out ${CMAKE_CURRENT_BINARY_DIR}/cli_out_bad)
+set_tests_properties(cli_zero_diagnostics_interval_fails PROPERTIES WILL_FAIL TRUE)
+
+add_test(NAME cli_diagnostics_interval_override
+         COMMAND event-horizon run ${PROJECT_SOURCE_DIR}/scenarios/two-body-circular.toml
+                 --diagnostics-interval 50 --out ${CMAKE_CURRENT_BINARY_DIR}/cli_out_diag)
+set_tests_properties(cli_diagnostics_interval_override PROPERTIES PASS_REGULAR_EXPRESSION "max relative energy drift")

@@ -17,7 +17,7 @@ CsvSnapshotWriter::CsvSnapshotWriter(const std::filesystem::path& path)
 void CsvSnapshotWriter::write(const SnapshotFrame& frame) {
     const Bodies& b = frame.bodies;
     for (std::size_t i = 0; i < b.size(); ++i) {
-        out_ << frame.step << ',' << frame.time << ',' << i << ',' << b.mass(i) << ','
+        out_ << frame.step << ',' << frame.time << ',' << b.id(i) << ',' << b.mass(i) << ','
              << b.px()[i] << ',' << b.py()[i] << ',' << b.pz()[i] << ',' << b.vx()[i] << ','
              << b.vy()[i] << ',' << b.vz()[i] << '\n';
     }

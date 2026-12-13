@@ -11,6 +11,7 @@ namespace eh {
 ///
 ///   step,time,id,mass,x,y,z,vx,vy,vz
 ///
+/// `id` is the stable body id (it does not change when other bodies merge away).
 /// Numbers use 17 significant digits so doubles round-trip exactly.
 class CsvSnapshotWriter : public SnapshotSink {
 public:

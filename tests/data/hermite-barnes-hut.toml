@@ -1,0 +1,17 @@
+# Invalid on purpose: Hermite4 needs jerks, which Barnes-Hut does not provide.
+# Used by the CLI test that checks the error message (spec 002 A11).
+name = "invalid hermite4 + barnes_hut"
+
+[simulation]
+integrator = "hermite4"
+force = "barnes_hut"
+dt = 0.01
+steps = 10
+
+[[body]]
+mass = 1.0
+position = [0, 0, 0]
+
+[[body]]
+mass = 1.0
+position = [1, 0, 0]

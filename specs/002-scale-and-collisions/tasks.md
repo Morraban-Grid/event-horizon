@@ -42,10 +42,10 @@ task of their own.
 - [x] T27. Tests: head-on merger, conservation, three-body overlap. (A12, A13, A14)
 
 ## Milestone 6: I/O and driver
-- [ ] T28. Scenario keys, cross-validation and error messages, including the runtime error for `hermite4` with `barnes_hut` naming both. (R5, R7, R9, R17, A11, N4)
-- [ ] T29. Binary format v2, v1 reader, committed v1 fixture, CSV stable ids. (R19, A17)
-- [ ] T30. Driver: `end_time`, time-based output, `diagnostics_interval`, collisions stage. (R9, R18)
-- [ ] T31. CLI: options, large-N diagnostics warning. (R18)
+- [x] T28. Scenario keys, cross-validation and error messages, including the runtime error for `hermite4` with `barnes_hut` naming both. (R5, R7, R9, R17, A11, N4)
+- [x] T29. Binary format v2, v1 reader, committed v1 fixture, CSV stable ids. (R19, A17)
+- [x] T30. Driver: `end_time`, time-based output, `diagnostics_interval`, collisions stage. (R9, R18)
+- [x] T31. CLI: options, large-N diagnostics warning. (R18)
 
 ## Milestone 7: Scenarios, docs and CI
 - [ ] T32. Scenarios: `plummer-10k`, `eccentric-kepler`, `cold-collapse`. (R20)

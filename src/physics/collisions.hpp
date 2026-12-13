@@ -74,7 +74,9 @@ struct MergeReport {
 /// the caller must recompute accelerations and reset integrator caches.
 ///
 /// Energy bookkeeping: every merge adds `E_before - E_after` of the whole system
-/// to `lost_energy()`, computed exactly with the same softened potential as the
+/// to `lost_energy()` (it is positive when the merge dissipates kinetic energy, but
+/// can be negative: replacing two bodies by one point removes their mutual
+/// binding energy and moves mass relative to the others), computed exactly with the same softened potential as the
 /// force model (an O(N) sum per merge). Adding `lost_energy()` to the current
 /// total energy gives a conserved quantity between merges.
 class CollisionSystem {
@@ -85,7 +87,8 @@ public:
     /// parameters.
     MergeReport resolve(Bodies& bodies);
 
-    /// Energy removed from the system by all merges so far.
+    /// Sum of `E_before - E_after` over all merges so far (negative if merging
+    /// raised the energy).
     double lost_energy() const { return lost_energy_; }
     /// Total number of merges so far.
     std::size_t total_merges() const { return total_merges_; }

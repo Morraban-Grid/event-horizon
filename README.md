@@ -9,7 +9,7 @@ modern C++20 with concurrent and parallel computing at its core.
 ## Features (v0.1)
 
 - Newtonian N-body gravity with Plummer softening, in natural units (G = 1).
-- Symplectic integrators: Leapfrog (kick-drift-kick) and Velocity Verlet.
+- Integrators: Leapfrog, Velocity Verlet and Yoshida4 (symplectic), and Hermite4 with an adaptive step (Aarseth criterion).
 - OpenMP-parallel force and energy computation with a serial fallback.
 - Results are **bitwise identical for any thread count** (accelerations) and
   bitwise reproducible for a fixed thread count (energies).
@@ -58,7 +58,7 @@ build/default/src/event-horizon run cluster.toml
 ```
 
 `run` options: `--threads N` (0 = OpenMP default), `--out DIR`,
-`--format csv|binary|both`.
+`--format csv|binary|both`, `--diagnostics-interval N`.
 
 ### Scenario files
 
@@ -66,10 +66,14 @@ build/default/src/event-horizon run cluster.toml
 name = "two-body"
 
 [simulation]
-integrator = "velocity_verlet"   # or "leapfrog"
+integrator = "velocity_verlet"   # leapfrog, velocity_verlet, yoshida4 or hermite4
+force = "direct"                 # or "barnes_hut" (default direct)
+# theta = 0.5                    # Barnes-Hut opening angle, in (0, 2]
 dt = 0.01
 steps = 1000
 output_interval = 10             # snapshot every 10 steps (default 1)
+diagnostics_interval = 1         # diagnostics every N steps (default 1)
+collisions = false               # merge bodies whose radii overlap
 softening = 0.0                  # default 0
 G = 1.0                          # default 1
 threads = 0                      # default 0 (OpenMP default)
@@ -78,19 +82,53 @@ threads = 0                      # default 0 (OpenMP default)
 mass = 1000.0
 position = [0.0, 0.0, 0.0]
 velocity = [0.0, 0.0, 0.0]       # optional, default at rest
+radius = 0.0                     # optional; 0 = point mass, never collides
 ```
 
-Unknown keys are rejected so typos are never silently ignored. Shipped
-scenarios live in [`scenarios/`](scenarios/): `two-body-circular`,
-`figure-eight` and `random-cluster`.
+**Adaptive time step** (Hermite4 with direct forces only): replace `steps` and
+`output_interval` with
+
+```toml
+integrator = "hermite4"
+time_step = "adaptive"
+dt = 0.1                         # the largest step allowed
+eta = 0.02                       # accuracy; smaller is more accurate (default 0.02)
+end_time = 100.0
+output_time_interval = 1.0       # default end_time (first and last frame only)
+```
+
+Unknown keys are rejected so typos are never silently ignored, and so are
+combinations that cannot work, with a message naming the keys: `hermite4` with
+`barnes_hut` (it needs jerks, which the tree code does not provide), `adaptive`
+without `hermite4`, `steps` with `adaptive`, and so on. Shipped scenarios live in
+[`scenarios/`](scenarios/): `two-body-circular`, `figure-eight` and
+`random-cluster`.
+
+Choosing an integrator: Velocity Verlet and Yoshida4 are symplectic, so their energy
+error stays bounded over very long runs; Yoshida4 is fourth order (about a million
+times smaller drift than Velocity Verlet on a circular orbit at the same step, for
+three force evaluations per step). Hermite4 with the adaptive step handles
+eccentric orbits and close encounters best, but its energy error grows steadily
+with time, so use it for tens of orbits rather than thousands.
+
+With `collisions = true` bodies whose radii overlap are merged after every step
+(mass, momentum and centre of mass conserved; the heavier body keeps its id). The
+energy that the merges change is reported in `lost_energy`, and the reported
+energy drift is computed on `E + lost_energy`. Adaptive runs also shorten the step
+before a close encounter so fast bodies cannot skip through each other; fixed-step
+runs cannot, so pick `dt` small enough.
+
+The diagnostics use the exact O(N²) potential, so on large systems set
+`diagnostics_interval` (or `--diagnostics-interval N`); the program warns above
+20,000 bodies.
 
 ### Output files
 
 | File | Content |
 |------|---------|
-| `diagnostics.csv` | One row per step: kinetic, potential and total energy, relative energy drift, linear and angular momentum |
-| `snapshots.csv` | Long format, one row per body per snapshot: `step,time,id,mass,x,y,z,vx,vy,vz` |
-| `snapshots.ehs` | Same frames in a compact little-endian binary format (layout documented in [`src/io/binary_snapshot.hpp`](src/io/binary_snapshot.hpp)) |
+| `diagnostics.csv` | A row every `diagnostics_interval` steps (and at every snapshot): kinetic, potential and total energy, relative energy drift of `E + lost_energy`, linear and angular momentum, `lost_energy`, body count |
+| `snapshots.csv` | Long format, one row per body per snapshot: `step,time,id,mass,x,y,z,vx,vy,vz` (`id` is the stable body id) |
+| `snapshots.ehs` | Same frames in a compact little-endian binary format, version 2: each frame has its own body count, the ids and the radii, because merges change N (layout in [`src/io/binary_snapshot.hpp`](src/io/binary_snapshot.hpp)); version 1 files from v0.1 are still read |
 
 ## Performance
 

@@ -21,6 +21,7 @@ namespace {
 struct RunArgs {
     std::string scenario;
     int threads = -1;  // -1: keep the value from the scenario file
+    long long diagnostics_interval = 0;  // 0: keep the value from the scenario file
     std::filesystem::path out = "output";
     std::string format = "both";
 };
@@ -28,24 +29,43 @@ struct RunArgs {
 int run_command(const RunArgs& args) {
     eh::Scenario scenario = eh::load_scenario(args.scenario);
     if (args.threads >= 0) scenario.gravity.threads = args.threads;
+    if (args.diagnostics_interval > 0) {
+        scenario.diagnostics_interval = static_cast<std::size_t>(args.diagnostics_interval);
+    }
 
     const int threads = eh::effective_threads(scenario.gravity.threads, scenario.bodies.size());
+    const bool adaptive = scenario.time_step == eh::TimeStepMode::Adaptive;
     std::cout << "scenario:   " << (scenario.name.empty() ? args.scenario : scenario.name) << '\n'
               << "bodies:     " << scenario.bodies.size() << '\n'
-              << "integrator: " << eh::to_string(scenario.integrator) << '\n'
-              << "steps:      " << scenario.steps << " (dt = " << scenario.dt << ")\n"
+              << "integrator: " << eh::to_string(scenario.integrator) << ", force "
+              << eh::to_string(scenario.force);
+    if (scenario.force == eh::ForceKind::BarnesHut) std::cout << " (theta = " << scenario.theta << ')';
+    std::cout << '\n';
+    if (adaptive) {
+        std::cout << "time:       adaptive to t = " << scenario.end_time << " (eta = " << scenario.eta
+                  << ", max dt = " << scenario.dt << ")\n";
+    } else {
+        std::cout << "steps:      " << scenario.steps << " (dt = " << scenario.dt << ")\n";
+    }
+    std::cout << "collisions: " << (scenario.collisions ? "on" : "off") << '\n'
               << "threads:    " << threads << (eh::openmp_enabled() ? "" : " (built without OpenMP)")
               << '\n'
               << "output:     " << args.out.string() << std::endl;
 
+    // Diagnostics use the exact O(N^2) potential, so on a big system they can cost
+    // more than the simulation itself (spec 002 R18).
+    const std::string warning = eh::diagnostics_cost_warning(scenario);
+    if (!warning.empty()) std::cerr << "warning: " << warning << '\n';
+
+    const bool scenario_collisions = scenario.collisions;
     eh::RunOptions options;
     options.output_dir = args.out;
     options.write_csv = args.format == "csv" || args.format == "both";
     options.write_binary = args.format == "binary" || args.format == "both";
 
     std::size_t next_report = 10;
-    options.on_step = [&](std::size_t step, std::size_t total) {
-        const std::size_t percent = step * 100 / total;
+    options.on_time = [&](double time, double end_time) {
+        const auto percent = static_cast<std::size_t>(100.0 * time / end_time);
         if (percent >= next_report) {
             std::cout << "  " << percent << "%" << std::endl;
             next_report = percent + 10;
@@ -58,7 +78,13 @@ int run_command(const RunArgs& args) {
 
     std::cout.precision(6);
     std::cout << "done in " << elapsed.count() << " s\n"
-              << "snapshots:  " << result.snapshots_written << '\n'
+              << "steps:      " << result.steps_taken << '\n'
+              << "snapshots:  " << result.snapshots_written << '\n';
+    if (scenario_collisions) {
+        std::cout << "merges:     " << result.merges << " (" << result.final_bodies.size()
+                  << " bodies left)\n";
+    }
+    std::cout
               << "energy:     " << result.initial.total_energy << " -> "
               << result.final_state.total_energy << '\n'
               << "max relative energy drift: " << std::scientific << result.max_energy_drift
@@ -99,6 +125,9 @@ int main(int argc, char** argv) {
         ->check(CLI::ExistingFile);
     run->add_option("--threads", run_args.threads, "Number of threads (0 = OpenMP default)")
         ->check(CLI::NonNegativeNumber);
+    run->add_option("--diagnostics-interval", run_args.diagnostics_interval,
+                    "Compute diagnostics every N steps (overrides the scenario)")
+        ->check(CLI::PositiveNumber);
     run->add_option("--out", run_args.out, "Output directory")->capture_default_str();
     run->add_option("--format", run_args.format, "Snapshot format")
         ->check(CLI::IsMember({"csv", "binary", "both"}))

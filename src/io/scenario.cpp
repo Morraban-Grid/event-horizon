@@ -18,6 +18,30 @@ std::string_view to_string(IntegratorKind kind) {
             return "leapfrog";
         case IntegratorKind::VelocityVerlet:
             return "velocity_verlet";
+        case IntegratorKind::Yoshida4:
+            return "yoshida4";
+        case IntegratorKind::Hermite4:
+            return "hermite4";
+    }
+    return "unknown";
+}
+
+std::string_view to_string(ForceKind kind) {
+    switch (kind) {
+        case ForceKind::Direct:
+            return "direct";
+        case ForceKind::BarnesHut:
+            return "barnes_hut";
+    }
+    return "unknown";
+}
+
+std::string_view to_string(TimeStepMode mode) {
+    switch (mode) {
+        case TimeStepMode::Fixed:
+            return "fixed";
+        case TimeStepMode::Adaptive:
+            return "adaptive";
     }
     return "unknown";
 }
@@ -67,6 +91,33 @@ public:
         if (!node->is_integer()) fail(path, "must be an integer");
         return node->value<std::int64_t>().value();
     }
+
+    /// Reads an optional string and maps it through `choices`; fails naming the key.
+    template <class T>
+    T choice(const toml::table& table, const std::string& where, std::string_view key, T default_value,
+             std::initializer_list<std::pair<std::string_view, T>> choices) const {
+        const toml::node* node = table.get(key);
+        if (!node) return default_value;
+        const std::string path = where + "." + std::string(key);
+        const auto text = node->value<std::string>();
+        if (!text) fail(path, "must be a string");
+        std::string options;
+        for (const auto& [name, value] : choices) {
+            if (*text == name) return value;
+            options += (options.empty() ? "'" : ", '") + std::string(name) + "'";
+        }
+        fail(path, "unknown " + std::string(key) + " '" + *text + "' (use one of " + options + ")");
+    }
+
+    bool boolean(const toml::table& table, const std::string& where, std::string_view key,
+                 bool default_value) const {
+        const toml::node* node = table.get(key);
+        if (!node) return default_value;
+        if (!node->is_boolean()) fail(where + "." + std::string(key), "must be true or false");
+        return node->value<bool>().value();
+    }
+
+    bool has(const toml::table& table, std::string_view key) const { return table.contains(key); }
 
     Vec3 vec3(const toml::table& table, const std::string& where, std::string_view key,
               const Vec3* default_value) const {
@@ -119,33 +170,83 @@ Scenario parse_scenario(std::string_view toml_text, const std::string& source) {
     const toml::table* sim = root.get_as<toml::table>("simulation");
     if (!sim) r.fail("scenario", "missing required table [simulation]");
     r.reject_unknown_keys(*sim, "simulation",
-                          {"integrator", "dt", "steps", "output_interval", "softening", "G",
-                           "threads"});
+                          {"integrator", "force", "theta", "time_step", "dt", "steps",
+                           "output_interval", "eta", "end_time", "output_time_interval",
+                           "diagnostics_interval", "collisions", "softening", "G", "threads"});
 
-    const toml::node* integrator = sim->get("integrator");
-    if (!integrator) r.fail("simulation", "missing required key 'integrator'");
-    const auto integrator_name = integrator->value<std::string>();
-    if (!integrator_name) r.fail("simulation.integrator", "must be a string");
-    if (*integrator_name == "leapfrog") {
-        s.integrator = IntegratorKind::Leapfrog;
-    } else if (*integrator_name == "velocity_verlet") {
-        s.integrator = IntegratorKind::VelocityVerlet;
-    } else {
+    if (!sim->contains("integrator")) r.fail("simulation", "missing required key 'integrator'");
+    s.integrator = r.choice<IntegratorKind>(
+        *sim, "simulation", "integrator", IntegratorKind::VelocityVerlet,
+        {{"leapfrog", IntegratorKind::Leapfrog},
+         {"velocity_verlet", IntegratorKind::VelocityVerlet},
+         {"yoshida4", IntegratorKind::Yoshida4},
+         {"hermite4", IntegratorKind::Hermite4}});
+    s.force = r.choice<ForceKind>(*sim, "simulation", "force", ForceKind::Direct,
+                                  {{"direct", ForceKind::Direct},
+                                   {"barnes_hut", ForceKind::BarnesHut}});
+    s.time_step = r.choice<TimeStepMode>(*sim, "simulation", "time_step", TimeStepMode::Fixed,
+                                         {{"fixed", TimeStepMode::Fixed},
+                                          {"adaptive", TimeStepMode::Adaptive}});
+
+    // Cross-validation of the choices (spec 002 R5, R7, R9): name the keys involved.
+    if (s.integrator == IntegratorKind::Hermite4 && s.force == ForceKind::BarnesHut) {
         r.fail("simulation.integrator",
-               "unknown integrator '" + *integrator_name + "' (use 'leapfrog' or 'velocity_verlet')");
+               "'hermite4' cannot be used with force = 'barnes_hut': the Hermite scheme needs "
+               "the jerk (time derivative of the acceleration), which only force = 'direct' "
+               "provides");
+    }
+    if (s.time_step == TimeStepMode::Adaptive && s.integrator != IntegratorKind::Hermite4) {
+        r.fail("simulation.time_step", "'adaptive' requires integrator = 'hermite4'");
+    }
+    const bool adaptive = s.time_step == TimeStepMode::Adaptive;
+    auto only_in = [&](std::string_view key, bool allowed, const char* mode) {
+        if (r.has(*sim, key) && !allowed) {
+            r.fail("simulation." + std::string(key),
+                   std::string("only applies to time_step = '") + mode + "'");
+        }
+    };
+    only_in("steps", !adaptive, "fixed");
+    only_in("output_interval", !adaptive, "fixed");
+    only_in("eta", adaptive, "adaptive");
+    only_in("end_time", adaptive, "adaptive");
+    only_in("output_time_interval", adaptive, "adaptive");
+    if (r.has(*sim, "theta") && s.force != ForceKind::BarnesHut) {
+        r.fail("simulation.theta", "only applies to force = 'barnes_hut'");
     }
 
     s.dt = r.number(*sim, "simulation", "dt", nullptr);
     if (s.dt <= 0.0) r.fail("simulation.dt", "must be positive");
 
-    const std::int64_t steps = r.integer(*sim, "simulation", "steps", nullptr);
-    if (steps <= 0) r.fail("simulation.steps", "must be positive");
-    s.steps = static_cast<std::size_t>(steps);
+    const double default_theta = 0.5;
+    s.theta = r.number(*sim, "simulation", "theta", &default_theta);
+    if (!(s.theta > 0.0 && s.theta <= 2.0)) r.fail("simulation.theta", "must be in (0, 2]");
 
     const std::int64_t one = 1;
-    const std::int64_t interval = r.integer(*sim, "simulation", "output_interval", &one);
-    if (interval <= 0) r.fail("simulation.output_interval", "must be positive");
-    s.output_interval = static_cast<std::size_t>(interval);
+    if (adaptive) {
+        const double default_eta = 0.02;
+        s.eta = r.number(*sim, "simulation", "eta", &default_eta);
+        if (s.eta <= 0.0) r.fail("simulation.eta", "must be positive");
+        s.end_time = r.number(*sim, "simulation", "end_time", nullptr);
+        if (s.end_time <= 0.0) r.fail("simulation.end_time", "must be positive");
+        s.output_time_interval = r.number(*sim, "simulation", "output_time_interval", &s.end_time);
+        if (s.output_time_interval <= 0.0) {
+            r.fail("simulation.output_time_interval", "must be positive");
+        }
+    } else {
+        const std::int64_t steps = r.integer(*sim, "simulation", "steps", nullptr);
+        if (steps <= 0) r.fail("simulation.steps", "must be positive");
+        s.steps = static_cast<std::size_t>(steps);
+
+        const std::int64_t interval = r.integer(*sim, "simulation", "output_interval", &one);
+        if (interval <= 0) r.fail("simulation.output_interval", "must be positive");
+        s.output_interval = static_cast<std::size_t>(interval);
+    }
+
+    const std::int64_t diag = r.integer(*sim, "simulation", "diagnostics_interval", &one);
+    if (diag <= 0) r.fail("simulation.diagnostics_interval", "must be positive");
+    s.diagnostics_interval = static_cast<std::size_t>(diag);
+
+    s.collisions = r.boolean(*sim, "simulation", "collisions", false);
 
     const double zero = 0.0;
     s.gravity.softening = r.number(*sim, "simulation", "softening", &zero);
@@ -173,13 +274,14 @@ Scenario parse_scenario(std::string_view toml_text, const std::string& source) {
     for (const toml::node& node : *bodies) {
         const toml::table& body = *node.as_table();
         const std::string where = "body[" + std::to_string(index) + "]";
-        r.reject_unknown_keys(body, where, {"mass", "position", "velocity"});
+        r.reject_unknown_keys(body, where, {"mass", "position", "velocity", "radius"});
 
         const double mass = r.number(body, where, "mass", nullptr);
         const Vec3 position = r.vec3(body, where, "position", nullptr);
         const Vec3 velocity = r.vec3(body, where, "velocity", &at_rest);
+        const double radius = r.number(body, where, "radius", &zero);
         try {
-            s.bodies.add(mass, position, velocity);
+            s.bodies.add(mass, position, velocity, radius);
         } catch (const ValidationError& e) {
             r.fail(where, e.what());
         }

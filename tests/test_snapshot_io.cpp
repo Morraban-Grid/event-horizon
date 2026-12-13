@@ -32,6 +32,8 @@ void require_same(const SnapshotFrame& a, const SnapshotFrame& b) {
     REQUIRE(same_bits(a.time, b.time));
     REQUIRE(a.bodies.size() == b.bodies.size());
     for (std::size_t i = 0; i < a.bodies.size(); ++i) {
+        CHECK(a.bodies.id(i) == b.bodies.id(i));
+        CHECK(same_bits(a.bodies.radius(i), b.bodies.radius(i)));
         CHECK(same_bits(a.bodies.mass(i), b.bodies.mass(i)));
         CHECK(same_bits(a.bodies.px()[i], b.bodies.px()[i]));
         CHECK(same_bits(a.bodies.py()[i], b.bodies.py()[i]));
@@ -106,7 +108,7 @@ TEST_CASE("A7: binary snapshots round-trip bit for bit", "[binary][A7]") {
     const SnapshotFrame f1 = make_frame(25, 64, 12);
     const SnapshotFrame f2 = make_frame(50, 64, 13);
     {
-        eh::BinarySnapshotWriter w(path, 64);
+        eh::BinarySnapshotWriter w(path);
         w.write(f0);
         w.write(f1);
         w.write(f2);
@@ -114,7 +116,7 @@ TEST_CASE("A7: binary snapshots round-trip bit for bit", "[binary][A7]") {
     }
 
     eh::BinarySnapshotReader r(path);
-    CHECK(r.body_count() == 64);
+    CHECK(r.version() == 2);
     SnapshotFrame got;
     REQUIRE(r.read_next(got));
     require_same(got, f0);
@@ -128,7 +130,7 @@ TEST_CASE("A7: binary snapshots round-trip bit for bit", "[binary][A7]") {
 TEST_CASE("Binary file with no frames reads as empty", "[binary]") {
     eh::testing::TempDir dir;
     const auto path = dir.file("empty.ehs");
-    { eh::BinarySnapshotWriter w(path, 4); }
+    { eh::BinarySnapshotWriter w(path); }
     eh::BinarySnapshotReader r(path);
     SnapshotFrame f;
     CHECK_FALSE(r.read_next(f));
@@ -138,20 +140,19 @@ TEST_CASE("Binary format has the documented size", "[binary]") {
     eh::testing::TempDir dir;
     const auto path = dir.file("size.ehs");
     {
-        eh::BinarySnapshotWriter w(path, 10);
+        eh::BinarySnapshotWriter w(path);
         w.write(make_frame(0, 10, 1));
         w.write(make_frame(1, 10, 1));
     }
     const std::size_t header = 20;
-    const std::size_t frame = 8 + 8 + 7 * 10 * 8;
+    const std::size_t frame = 8 + 8 + 4 + 4 + 10 * 4 + 8 * 10 * 8;
     CHECK(std::filesystem::file_size(path) == header + 2 * frame);
 }
 
-TEST_CASE("Binary writer rejects frames with the wrong body count", "[binary][validation]") {
+TEST_CASE("Binary writer rejects frames without bodies", "[binary][validation]") {
     eh::testing::TempDir dir;
-    eh::BinarySnapshotWriter w(dir.file("x.ehs"), 5);
-    CHECK_THROWS_AS(w.write(make_frame(0, 4, 1)), eh::ValidationError);
-    CHECK_THROWS_AS(eh::BinarySnapshotWriter(dir.file("y.ehs"), 0), eh::ValidationError);
+    eh::BinarySnapshotWriter w(dir.file("x.ehs"));
+    CHECK_THROWS_AS(w.write(SnapshotFrame{}), eh::ValidationError);
 }
 
 TEST_CASE("Binary reader rejects corrupt files", "[binary][validation]") {
@@ -175,7 +176,7 @@ TEST_CASE("Binary reader rejects corrupt files", "[binary][validation]") {
 
     SECTION("unsupported version") {
         const auto path = dir.file("v.ehs");
-        { eh::BinarySnapshotWriter w(path, 2); }
+        { eh::BinarySnapshotWriter w(path); }
         std::fstream f(path, std::ios::in | std::ios::out | std::ios::binary);
         f.seekp(8);
         const std::uint32_t version = 99;
@@ -187,7 +188,7 @@ TEST_CASE("Binary reader rejects corrupt files", "[binary][validation]") {
     SECTION("truncated frame") {
         const auto path = dir.file("t.ehs");
         {
-            eh::BinarySnapshotWriter w(path, 8);
+            eh::BinarySnapshotWriter w(path);
             w.write(make_frame(0, 8, 1));
             w.write(make_frame(1, 8, 1));
         }
@@ -196,5 +197,119 @@ TEST_CASE("Binary reader rejects corrupt files", "[binary][validation]") {
         SnapshotFrame f;
         CHECK(r.read_next(f));  // first frame is intact
         CHECK_THROWS_AS(r.read_next(f), eh::IoError);
+    }
+}
+
+namespace {
+
+/// A frame whose bodies carry radii and have lost some ids, as after merges.
+SnapshotFrame make_merged_frame(std::uint64_t step, std::size_t n, unsigned long long seed) {
+    SnapshotFrame f = make_frame(step, n, seed);
+    for (std::size_t i = 0; i < f.bodies.size(); ++i) f.bodies.radii()[i] = 0.01 * static_cast<double>(i + 1);
+    std::vector<std::uint8_t> remove(n, 0);
+    for (std::size_t i = 1; i < n; i += 3) remove[i] = 1;
+    f.bodies.remove_flagged(remove);
+    return f;
+}
+
+}  // namespace
+
+TEST_CASE("A17: v2 round-trips frames with different body counts, ids and radii", "[binary][A17]") {
+    eh::testing::TempDir dir;
+    const auto path = dir.file("var.ehs");
+    const SnapshotFrame f0 = make_frame(0, 30, 3);
+    const SnapshotFrame f1 = make_merged_frame(5, 30, 4);
+    const SnapshotFrame f2 = make_merged_frame(9, 7, 5);
+    REQUIRE(f1.bodies.size() < f0.bodies.size());
+    REQUIRE(f1.bodies.id(1) == 2);  // ids have gaps
+    {
+        eh::BinarySnapshotWriter w(path);
+        w.write(f0);
+        w.write(f1);
+        w.write(f2);
+    }
+    eh::BinarySnapshotReader r(path);
+    CHECK(r.body_count() == 0);
+    SnapshotFrame got;
+    for (const SnapshotFrame* expected : {&f0, &f1, &f2}) {
+        REQUIRE(r.read_next(got));
+        require_same(got, *expected);
+    }
+    CHECK_FALSE(r.read_next(got));
+}
+
+TEST_CASE("A17: a v1 file written by v0.1 still reads", "[binary][A17]") {
+    eh::BinarySnapshotReader r(std::filesystem::path(EH_TEST_DATA_DIR) / "v1_snapshot.ehs");
+    CHECK(r.version() == 1);
+    CHECK(r.body_count() == 3);
+
+    SnapshotFrame f;
+    REQUIRE(r.read_next(f));
+    CHECK(f.step == 0);
+    CHECK(f.time == 0.0);
+    REQUIRE(f.bodies.size() == 3);
+    for (std::size_t i = 0; i < 3; ++i) {
+        CHECK(f.bodies.id(i) == i);  // v1 has no ids: 0..N-1
+        CHECK(f.bodies.radius(i) == 0.0);
+    }
+    CHECK(f.bodies.mass(1) == 0.5);
+    CHECK(f.bodies.px()[1] == 1.0);
+    CHECK(f.bodies.py()[2] == 2.0);
+    CHECK(f.bodies.pz()[0] == 0.0);
+    CHECK(f.bodies.vx()[2] == 0.5);
+    CHECK(f.bodies.vy()[1] == -1.0);
+    CHECK(f.bodies.vz()[0] == 0.125);
+
+    REQUIRE(r.read_next(f));
+    CHECK(f.step == 10);
+    CHECK(f.time == 0.1);
+    CHECK(f.bodies.px()[0] == 0.0625);
+    CHECK_FALSE(r.read_next(f));
+}
+
+TEST_CASE("v2 reader rejects hostile frames without allocating", "[binary][validation]") {
+    eh::testing::TempDir dir;
+    const auto path = dir.file("evil.ehs");
+    { eh::BinarySnapshotWriter w(path); w.write(make_frame(0, 4, 1)); }
+
+    auto patch_count = [&](std::uint32_t n) {
+        std::fstream f(path, std::ios::in | std::ios::out | std::ios::binary);
+        f.seekp(20 + 8 + 8);  // header, step, time
+        f.write(reinterpret_cast<const char*>(&n), sizeof(n));
+    };
+
+    SnapshotFrame f;
+    patch_count(0xFFFFFFFFu);  // would need ~280 GB
+    { eh::BinarySnapshotReader r(path); CHECK_THROWS_AS(r.read_next(f), eh::IoError); }
+    patch_count(0);
+    { eh::BinarySnapshotReader r(path); CHECK_THROWS_AS(r.read_next(f), eh::IoError); }
+    patch_count(5);  // one more body than the file holds
+    { eh::BinarySnapshotReader r(path); CHECK_THROWS_AS(r.read_next(f), eh::IoError); }
+
+    // Repeated ids are rejected too.
+    patch_count(4);
+    {
+        std::fstream file(path, std::ios::in | std::ios::out | std::ios::binary);
+        file.seekp(20 + 8 + 8 + 8 + 4);  // the second id
+        const std::uint32_t zero = 0;
+        file.write(reinterpret_cast<const char*>(&zero), sizeof(zero));
+    }
+    { eh::BinarySnapshotReader r(path); CHECK_THROWS_AS(r.read_next(f), eh::IoError); }
+}
+
+TEST_CASE("CSV rows carry the stable id", "[csv]") {
+    eh::testing::TempDir dir;
+    const auto path = dir.file("ids.csv");
+    const SnapshotFrame f = make_merged_frame(3, 9, 2);
+    { eh::CsvSnapshotWriter w(path); w.write(f); }
+    const auto lines = read_lines(path);
+    REQUIRE(lines.size() == 1 + f.bodies.size());
+    for (std::size_t i = 0; i < f.bodies.size(); ++i) {
+        std::istringstream row(lines[1 + i]);
+        std::string step, time, id;
+        std::getline(row, step, ',');
+        std::getline(row, time, ',');
+        std::getline(row, id, ',');
+        CHECK(std::stoul(id) == f.bodies.id(i));
     }
 }

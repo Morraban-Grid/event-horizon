@@ -38,6 +38,25 @@ void Bodies::add(double mass, const Vec3& position, const Vec3& velocity, double
     vz_.push_back(velocity.z);
 }
 
+void Bodies::add_with_id(std::uint32_t id, double mass, const Vec3& position,
+                         const Vec3& velocity, double radius) {
+    if (id < next_id_) {
+        throw ValidationError("body ids must be strictly increasing (got " + std::to_string(id) +
+                              " after " + std::to_string(next_id_ - 1) + ")");
+    }
+    if (id == std::numeric_limits<std::uint32_t>::max()) {
+        throw ValidationError("too many bodies: the id space is exhausted");
+    }
+    const std::uint32_t previous = next_id_;
+    next_id_ = id;
+    try {
+        add(mass, position, velocity, radius);
+    } catch (...) {
+        next_id_ = previous;  // a rejected body must not consume the id
+        throw;
+    }
+}
+
 void Bodies::reserve(std::size_t n) {
     mass_.reserve(n);
     radius_.reserve(n);

@@ -141,7 +141,6 @@ TEST_CASE("A merge conserves mass, momentum and centre of mass", "[collisions][A
     CHECK(after.momentum.x == Approx(before.momentum.x).margin(1e-13));
     CHECK(after.momentum.y == Approx(before.momentum.y).margin(1e-13));
     CHECK(after.momentum.z == Approx(before.momentum.z).margin(1e-13));
-    CHECK(after.total_energy <= before.total_energy);  // a merge dissipates, never creates, energy
     CHECK(b.radius(0) == Approx(std::cbrt(2.0)).epsilon(1e-14));  // volume conserving
     CHECK(b.position(0).x == Approx(0.25).epsilon(1e-14));
 }

@@ -108,10 +108,13 @@ Non-goals (later specs or never):
   second term lets contact happen within a few steps, with an interpenetration
   of at most 10% of the sum of radii.) With `barnes_hut` this limiter is
   absent: fast, small bodies can tunnel through each other between steps (a
-  documented limitation, mitigated by choosing `dt`). Detection and resolution
+  documented limitation, mitigated by choosing `dt`). (Milestone 6 amendment: the
+  limiter is applied in adaptive runs only; a fixed-step run keeps its `dt` by
+  definition, so the limiter would contradict `time_step = "fixed"`.) Detection and resolution
   run after **every** integrator step, not only at output times: the limiter
   prevents skipping the overlap, but only if the overlap is looked at.
-- R16. **Energy bookkeeping.** Each merge adds `E_before - E_after` (total
+- R16. **Energy bookkeeping.** (`lost_energy` is signed: a merge can raise the
+  energy, see ADR 0009.) Each merge adds `E_before - E_after` (total
   energy of the whole system, computed exactly) to a cumulative `lost_energy`.
   Diagnostics report `lost_energy`, and the energy drift is computed on
   `E + lost_energy`.
@@ -129,7 +132,9 @@ Non-goals (later specs or never):
 - R19. **Binary format v2.** Frames carry their own body count and the ids of
   their bodies, because N changes after merges. The writer produces v2; the
   reader still reads v1 files (spec 001 A7 keeps passing). CSV snapshots use
-  the stable `id` in the `id` column.
+  the stable `id` in the `id` column. Frames also carry each body's radius.
+  `end_time` and `output_time_interval` are rejected in fixed mode, `steps`
+  and `output_interval` in adaptive mode, and `theta` without `barnes_hut`.
 - R20. New built-in scenarios under `scenarios/`: `plummer-10k` (Barnes-Hut),
   `eccentric-kepler` (adaptive Hermite, e = 0.9) and `cold-collapse` (mergers).
 

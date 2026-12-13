@@ -171,7 +171,7 @@ TEST_CASE("Async writer feeds a real binary file", "[async][binary]") {
     eh::testing::TempDir dir;
     const auto path = dir.file("async.ehs");
     {
-        AsyncSnapshotWriter w(std::make_unique<eh::BinarySnapshotWriter>(path, 32), 32, 4);
+        AsyncSnapshotWriter w(std::make_unique<eh::BinarySnapshotWriter>(path), 32, 4);
         auto bodies = eh::testing::make_cluster(32, 9);
         for (std::uint64_t i = 0; i < 50; ++i) {
             bodies.px()[0] = static_cast<double>(i);
