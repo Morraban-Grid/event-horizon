@@ -29,6 +29,10 @@ struct GravityParams {
     double G = 1.0;
     /// Plummer softening length, must be >= 0.
     double softening = 0.0;
+    /// Execution policy: number of threads for the force loop. 0 means the
+    /// OpenMP default; ignored when built without OpenMP. Does not change
+    /// the result (see compute_accelerations).
+    int threads = 0;
 };
 
 /// Computes the Newtonian acceleration of every body with a direct O(N^2)
@@ -39,8 +43,13 @@ struct GravityParams {
 /// Two distinct bodies at exactly the same position with eps = 0 have an
 /// undefined force; that pair is skipped instead of producing NaN.
 ///
+/// The outer loop is parallelized with OpenMP. Every a_i is computed by a
+/// single thread with a fixed summation order and there are no reductions, so
+/// the result is bitwise identical for any thread count.
+///
 /// `out` is resized to match `bodies`. Throws ValidationError when G is not
-/// finite and positive or the softening is negative or not finite.
+/// finite and positive, the softening is negative or not finite, or the thread
+/// count is negative.
 void compute_accelerations(const Bodies& bodies, const GravityParams& params,
                            Accelerations& out);
 

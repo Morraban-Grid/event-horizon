@@ -18,9 +18,9 @@ Legend: [ ] todo, [x] done. Each task lists the spec items it satisfies.
 - [x] T9. Test: circular orbit drift and Kepler period. (A1, A2)
 
 ## Milestone 4: Parallelism
-- [ ] T10. OpenMP kernel with serial fallback. (R4)
-- [ ] T11. Test: results across 1/2/4/8 threads within tolerance. (N1)
-- [ ] T12. Test: bitwise reproducibility at fixed thread count. (N1)
+- [x] T10. OpenMP kernel with serial fallback. (R4)
+- [x] T11. Test: results across 1/2/4/8 threads within tolerance. (N1)
+- [x] T12. Test: bitwise reproducibility at fixed thread count. (N1)
 
 ## Milestone 5: I/O
 - [ ] T13. TOML scenario loader with validation. (R7, N5)
@@ -37,3 +37,7 @@ Legend: [ ] todo, [x] done. Each task lists the spec items it satisfies.
 - [ ] T20. Strong-scaling benchmark. (A5)
 - [ ] T21. CI jobs for ASan, UBSan, TSan. (A6, N3)
 - [ ] T22. Document usage in README and finalize ADRs.
+
+## Project-wide reminder
+- [ ] FINAL. After v0.4 (renderer), add screenshots of planets, stars and black
+  holes to README.md. Requested explicitly by the project owner; do not skip.

@@ -5,6 +5,7 @@
 
 #include "core/error.hpp"
 #include "physics/gravity.hpp"
+#include "random_helpers.hpp"
 
 using Catch::Approx;
 using eh::Accelerations;
@@ -13,19 +14,6 @@ using eh::GravityParams;
 using eh::ValidationError;
 using eh::Vec3;
 
-namespace {
-
-// Deterministic pseudo-random generator so tests do not depend on <random>
-// implementation details across platforms.
-struct Lcg {
-    unsigned long long state = 12345;
-    double next() {
-        state = state * 6364136223846793005ULL + 1442695040888963407ULL;
-        return static_cast<double>(state >> 11) / 9007199254740992.0;  // [0, 1)
-    }
-};
-
-}  // namespace
 
 TEST_CASE("Two-body acceleration matches the analytic value", "[gravity]") {
     Bodies b;
@@ -113,7 +101,7 @@ TEST_CASE("Zero-mass particles feel gravity but exert none", "[gravity]") {
 }
 
 TEST_CASE("Newton's third law holds for a random system", "[gravity]") {
-    Lcg rng;
+    eh::testing::Lcg rng;
     Bodies b;
     for (int i = 0; i < 50; ++i) {
         b.add(0.5 + rng.next(), {rng.next() * 10, rng.next() * 10, rng.next() * 10}, {});

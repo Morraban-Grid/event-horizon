@@ -13,6 +13,7 @@ add_executable(eh_tests
     test_diagnostics.cpp
     test_integrators.cpp
     test_orbits.cpp
+    test_parallel.cpp
 )
 target_link_libraries(eh_tests PRIVATE eh_core Catch2::Catch2WithMain)
 
