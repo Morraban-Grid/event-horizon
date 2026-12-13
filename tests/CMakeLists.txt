@@ -9,6 +9,7 @@ FetchContent_MakeAvailable(Catch2)
 add_executable(eh_tests
     test_vec3.cpp
     test_bodies.cpp
+    test_gravity.cpp
 )
 target_link_libraries(eh_tests PRIVATE eh_core Catch2::Catch2WithMain)
 

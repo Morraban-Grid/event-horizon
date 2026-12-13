@@ -8,8 +8,8 @@ Legend: [ ] todo, [x] done. Each task lists the spec items it satisfies.
 - [x] T3. Error types and result reporting. (N5)
 
 ## Milestone 2: Gravity
-- [ ] T4. Serial softened gravity kernel. (R2)
-- [ ] T5. Test: two-body acceleration against the analytic value. (R2)
+- [x] T4. Serial softened gravity kernel. (R2)
+- [x] T5. Test: two-body acceleration against the analytic value. (R2)
 
 ## Milestone 3: Integrators and diagnostics
 - [ ] T6. Leapfrog integrator. (R3)
