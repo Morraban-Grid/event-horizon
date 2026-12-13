@@ -10,6 +10,9 @@ add_executable(eh_tests
     test_vec3.cpp
     test_bodies.cpp
     test_gravity.cpp
+    test_diagnostics.cpp
+    test_integrators.cpp
+    test_orbits.cpp
 )
 target_link_libraries(eh_tests PRIVATE eh_core Catch2::Catch2WithMain)
 

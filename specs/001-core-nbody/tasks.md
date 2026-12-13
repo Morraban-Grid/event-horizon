@@ -12,10 +12,10 @@ Legend: [ ] todo, [x] done. Each task lists the spec items it satisfies.
 - [x] T5. Test: two-body acceleration against the analytic value. (R2)
 
 ## Milestone 3: Integrators and diagnostics
-- [ ] T6. Leapfrog integrator. (R3)
-- [ ] T7. Velocity Verlet integrator. (R3)
-- [ ] T8. Diagnostics: energies, momenta, drift. (R6)
-- [ ] T9. Test: circular orbit drift and Kepler period. (A1, A2)
+- [x] T6. Leapfrog integrator. (R3)
+- [x] T7. Velocity Verlet integrator. (R3)
+- [x] T8. Diagnostics: energies, momenta, drift. (R6)
+- [x] T9. Test: circular orbit drift and Kepler period. (A1, A2)
 
 ## Milestone 4: Parallelism
 - [ ] T10. OpenMP kernel with serial fallback. (R4)
