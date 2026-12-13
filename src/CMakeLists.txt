@@ -4,7 +4,12 @@ FetchContent_Declare(
     GIT_REPOSITORY https://github.com/marzer/tomlplusplus.git
     GIT_TAG        v3.4.0
 )
-FetchContent_MakeAvailable(tomlplusplus)
+FetchContent_Declare(
+    CLI11
+    GIT_REPOSITORY https://github.com/CLIUtils/CLI11.git
+    GIT_TAG        v2.4.2
+)
+FetchContent_MakeAvailable(tomlplusplus CLI11)
 
 find_package(Threads REQUIRED)
 
@@ -18,6 +23,8 @@ add_library(eh_core STATIC
     io/csv_writer.cpp
     io/binary_snapshot.cpp
     io/async_writer.cpp
+    io/cluster.cpp
+    sim/simulation.cpp
 )
 target_link_libraries(eh_core
     PUBLIC  Threads::Threads
@@ -30,6 +37,10 @@ if(MSVC)
 else()
     target_compile_options(eh_core PRIVATE -Wall -Wextra -Wpedantic)
 endif()
+
+add_executable(event-horizon app/main.cpp)
+target_link_libraries(event-horizon PRIVATE eh_core CLI11::CLI11)
+target_compile_definitions(event-horizon PRIVATE EH_VERSION="${PROJECT_VERSION}")
 
 if(EH_ENABLE_OPENMP)
     find_package(OpenMP COMPONENTS CXX)

@@ -29,9 +29,9 @@ Legend: [ ] todo, [x] done. Each task lists the spec items it satisfies.
 - [x] T16. Async writer thread with bounded SPSC queue. (R5, N4)
 
 ## Milestone 6: CLI and scenarios
-- [ ] T17. CLI (`run`, `--threads`, `--out`, `--version`). (R8)
-- [ ] T18. Scenarios: two-body, figure-eight, random cluster. (R10)
-- [ ] T19. Test: figure-eight periodicity, momentum conservation. (A3, A4)
+- [x] T17. CLI (`run`, `--threads`, `--out`, `--version`). (R8)
+- [x] T18. Scenarios: two-body, figure-eight, random cluster. (R10)
+- [x] T19. Test: figure-eight periodicity, momentum conservation. (A3, A4)
 
 ## Milestone 7: Quality
 - [ ] T20. Strong-scaling benchmark. (A5)

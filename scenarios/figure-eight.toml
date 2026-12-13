@@ -1,0 +1,25 @@
+# Chenciner-Montgomery figure-eight: three equal masses chasing each other
+# along one figure-eight curve. Natural units (G = 1), period T = 6.32591398.
+# dt = T / 2000, 10 periods.
+name = "figure-eight"
+
+[simulation]
+integrator = "velocity_verlet"
+dt = 0.00316295699
+steps = 20000
+output_interval = 200
+
+[[body]]
+mass = 1.0
+position = [-0.97000436, 0.24308753, 0.0]
+velocity = [0.466203685, 0.43236573, 0.0]
+
+[[body]]
+mass = 1.0
+position = [0.97000436, -0.24308753, 0.0]
+velocity = [0.466203685, 0.43236573, 0.0]
+
+[[body]]
+mass = 1.0
+position = [0.0, 0.0, 0.0]
+velocity = [-0.93240737, -0.86473146, 0.0]

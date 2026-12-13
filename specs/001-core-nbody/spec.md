@@ -41,13 +41,16 @@ Barnes-Hut, adaptive time steps, GPU.
   linear momentum, angular momentum, and the relative energy drift vs. step 0.
 - R7. **Scenario input.** A TOML file defines bodies, integrator, `dt`, step
   count, softening, output interval and thread count.
-- R8. **CLI.** `event-horizon run <scenario.toml> [--threads N] [--out DIR]`
-  and `event-horizon --version`. Non-zero exit code and a clear message on
-  invalid input.
+- R8. **CLI.** `event-horizon run <scenario.toml> [--threads N] [--out DIR]
+  [--format csv|binary|both]` and `event-horizon --version`. Non-zero exit code
+  and a clear message on invalid input. `event-horizon generate-cluster
+  [--bodies N] [--seed S] [--dt X] [--steps N] [--softening X] [--out FILE]`
+  writes a seeded random cluster as a scenario file (added in milestone 6).
 - R9. **Units.** The core works in natural units (G = 1). Scenarios may declare
   a unit system for documentation; conversion helpers live in `core/units`.
 - R10. **Built-in scenarios** under `scenarios/`: `two-body-circular`,
-  `figure-eight`, and `random-cluster` (seeded, N configurable).
+  `figure-eight`, and `random-cluster` (seeded, N configurable through
+  `generate-cluster`; the shipped file has 200 bodies, seed 42).
 
 ## 5. Non-functional requirements
 

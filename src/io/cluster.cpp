@@ -1,0 +1,127 @@
+#include "io/cluster.hpp"
+
+#include <cmath>
+#include <locale>
+#include <sstream>
+#include <vector>
+
+#include "core/error.hpp"
+
+namespace eh {
+
+namespace {
+
+/// SplitMix64: tiny, fast, well distributed, identical on every platform.
+class SplitMix64 {
+public:
+    explicit SplitMix64(std::uint64_t seed) : state_(seed) {}
+
+    std::uint64_t next() {
+        std::uint64_t z = (state_ += 0x9E3779B97F4A7C15ULL);
+        z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ULL;
+        z = (z ^ (z >> 27)) * 0x94D049BB133111EBULL;
+        return z ^ (z >> 31);
+    }
+
+    /// Uniform in [0, 1).
+    double uniform() { return static_cast<double>(next() >> 11) * 0x1.0p-53; }
+
+    /// Approximately standard normal (Irwin-Hall: sum of 12 uniforms minus 6).
+    double gaussian() {
+        double sum = 0.0;
+        for (int i = 0; i < 12; ++i) sum += uniform();
+        return sum - 6.0;
+    }
+
+private:
+    std::uint64_t state_;
+};
+
+}  // namespace
+
+Scenario make_random_cluster(const ClusterOptions& o) {
+    if (o.bodies < 2) throw ValidationError("a cluster needs at least 2 bodies");
+    if (!std::isfinite(o.dt) || o.dt <= 0.0) throw ValidationError("dt must be positive");
+    if (o.steps == 0) throw ValidationError("steps must be positive");
+    if (!std::isfinite(o.softening) || o.softening < 0.0) {
+        throw ValidationError("softening must not be negative");
+    }
+
+    SplitMix64 rng(o.seed);
+    const double mass = 1.0 / static_cast<double>(o.bodies);
+    // Uniform sphere of radius R=1 and total mass M=1: U = -3/5 and the virial
+    // theorem asks for K = 3/10, i.e. v_rms^2 = 2K/M = 3/5, so sigma^2 = 1/5 per axis.
+    const double sigma = std::sqrt(0.2);
+
+    std::vector<Vec3> positions;
+    std::vector<Vec3> velocities;
+    positions.reserve(o.bodies);
+    velocities.reserve(o.bodies);
+    for (std::size_t i = 0; i < o.bodies; ++i) {
+        Vec3 p;
+        do {  // rejection sampling inside the unit sphere
+            p = {2.0 * rng.uniform() - 1.0, 2.0 * rng.uniform() - 1.0, 2.0 * rng.uniform() - 1.0};
+        } while (norm2(p) > 1.0);
+        positions.push_back(p);
+        velocities.push_back({sigma * rng.gaussian(), sigma * rng.gaussian(), sigma * rng.gaussian()});
+    }
+
+    // Move to the centre-of-mass frame (all masses are equal).
+    Vec3 mean_position;
+    Vec3 mean_velocity;
+    for (std::size_t i = 0; i < o.bodies; ++i) {
+        mean_position += positions[i];
+        mean_velocity += velocities[i];
+    }
+    mean_position /= static_cast<double>(o.bodies);
+    mean_velocity /= static_cast<double>(o.bodies);
+
+    Scenario s;
+    s.name = "random-cluster-n" + std::to_string(o.bodies) + "-seed" + std::to_string(o.seed);
+    s.integrator = IntegratorKind::VelocityVerlet;
+    s.dt = o.dt;
+    s.steps = o.steps;
+    s.output_interval = o.steps >= 100 ? o.steps / 100 : 1;
+    s.gravity.softening = o.softening;
+    s.bodies.reserve(o.bodies);
+    for (std::size_t i = 0; i < o.bodies; ++i) {
+        s.bodies.add(mass, positions[i] - mean_position, velocities[i] - mean_velocity);
+    }
+    return s;
+}
+
+std::string to_toml(const Scenario& s) {
+    std::ostringstream out;
+    out.imbue(std::locale::classic());
+    out.precision(17);
+
+    auto vec = [&](const Vec3& v) { out << '[' << v.x << ", " << v.y << ", " << v.z << ']'; };
+
+    if (!s.name.empty()) {
+        out << "name = \"";
+        for (char c : s.name) {
+            if (c == '"' || c == '\\') out << '\\';
+            out << c;
+        }
+        out << "\"\n\n";
+    }
+    out << "[simulation]\n"
+        << "integrator = \"" << to_string(s.integrator) << "\"\n"
+        << "dt = " << s.dt << "\n"
+        << "steps = " << s.steps << "\n"
+        << "output_interval = " << s.output_interval << "\n"
+        << "softening = " << s.gravity.softening << "\n"
+        << "G = " << s.gravity.G << "\n"
+        << "threads = " << s.gravity.threads << "\n";
+
+    for (std::size_t i = 0; i < s.bodies.size(); ++i) {
+        out << "\n[[body]]\nmass = " << s.bodies.mass(i) << "\nposition = ";
+        vec(s.bodies.position(i));
+        out << "\nvelocity = ";
+        vec(s.bodies.velocity(i));
+        out << '\n';
+    }
+    return out.str();
+}
+
+}  // namespace eh

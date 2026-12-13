@@ -1,0 +1,20 @@
+# Two bodies on a circular orbit around their common centre of mass.
+# Mass ratio 1:1000, separation 1, natural units (G = 1).
+# Orbital period T = 2 pi sqrt(a^3 / (G M)) = 0.19859249388063915; dt = T / 1000, 10 orbits.
+name = "two-body-circular"
+
+[simulation]
+integrator = "velocity_verlet"
+dt = 0.00019859249388063914
+steps = 10000
+output_interval = 100
+
+[[body]]
+mass = 1000.0
+position = [-0.000999000999000999, 0.0, 0.0]
+velocity = [0.0, -0.0316069770620507, 0.0]
+
+[[body]]
+mass = 1.0
+position = [0.999000999000999, 0.0, 0.0]
+velocity = [0.0, 31.6069770620507, 0.0]
