@@ -25,7 +25,7 @@ modern C++20 with concurrent and parallel computing at its core.
 | Version | Scope | State |
 |---------|-------|-------|
 | v0.1 | Point bodies, Velocity Verlet/Leapfrog, softened gravity, CSV/binary output, diagnostics | done |
-| v0.2 | Barnes-Hut, higher-order/adaptive integrators, collisions and mergers | planned |
+| v0.2 | Barnes-Hut, higher-order/adaptive integrators, collisions and mergers | [spec 002](specs/002-scale-and-collisions/spec.md) in review |
 | v0.3 | Post-Newtonian black holes, Schwarzschild radius, event horizon, accretion | planned |
 | v0.4 | Real-time visualization and more scenarios (Solar System, S2 around Sgr A*) | planned |
 
