@@ -20,6 +20,7 @@ add_library(eh_core STATIC
     physics/integrators.cpp
     physics/diagnostics.cpp
     physics/barnes_hut.cpp
+    physics/hermite.cpp
     spatial/octree.cpp
     io/scenario.cpp
     io/csv_writer.cpp

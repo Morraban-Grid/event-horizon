@@ -15,6 +15,7 @@
 #include "orbit_helpers.hpp"
 #include "physics/barnes_hut.hpp"
 #include "physics/diagnostics.hpp"
+#include "physics/hermite.hpp"
 #include "physics/integrators.hpp"
 #include "spatial/octree.hpp"
 #include "random_helpers.hpp"
@@ -143,6 +144,33 @@ TEST_CASE("N3: the parallel octree build does not allocate", "[allocations][N3]"
         tree.build(bodies, 4, 0);
     }
     CHECK(probe.count() == 0);
+}
+
+TEST_CASE("N3: Yoshida4 steps do not allocate", "[allocations][N3]") {
+    CHECK(allocations_over_steps<eh::Yoshida4>(1) == 0);
+    CHECK(allocations_over_steps<eh::Yoshida4>(4) == 0);
+}
+
+TEST_CASE("N3: Hermite4 steps and adaptive advancing do not allocate", "[allocations][N3]") {
+    for (int threads : {1, 4}) {
+        INFO("threads = " << threads);
+        eh::Bodies bodies = eh::testing::make_cluster(300, 3);
+        eh::GravityParams params;
+        params.softening = 0.1;
+        params.threads = threads;
+        const eh::DirectForce force(params);
+
+        eh::Accelerations acc;
+        eh::Jerks jerk;
+        eh::AdaptiveHermite4 stepper(0.02, 0.01);
+        stepper.start(bodies, acc, jerk, force);
+        double t = 0.0;
+        for (int i = 0; i < 5; ++i) stepper.advance_to(t += 0.05, bodies, acc, jerk, force);  // warm-up
+
+        AllocationProbe probe;
+        for (int i = 0; i < 20; ++i) stepper.advance_to(t += 0.05, bodies, acc, jerk, force);
+        CHECK(probe.count() == 0);
+    }
 }
 
 TEST_CASE("N4 probe control: the probe does detect allocations", "[allocations][N4]") {

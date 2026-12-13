@@ -188,15 +188,37 @@ values recorded here* (lesson from spec 001, A4).
 - A7. Convergence order: halving the step reduces the position error after one
   circular orbit by a factor between 14 and 18 for Yoshida4 and Hermite4
   (fixed step), and between 3.5 and 4.5 for Leapfrog and Velocity Verlet.
-- A8. At the same step on the A1 circular orbit of spec 001, the energy drift of
-  Yoshida4 is lower than that of Velocity Verlet **[calibrate]**.
-- A9. Eccentric Kepler orbit (e = 0.9, 100 orbits): adaptive Hermite4 with
-  `eta = 0.02` keeps the relative energy error below 1e-7 **[calibrate]**, and
-  does so with fewer steps than fixed-step Velocity Verlet needs for the
-  same error.
+  *Measured in milestone 4 (2026-12-13), steps per orbit 100 -> 200:* Yoshida4
+  16.01, Hermite4 16.35 (ideal 16).
+- A8. At the same step on the A1 circular orbit of spec 001 (100 orbits,
+  dt = T / 100), the energy drift of Yoshida4 is lower than that of Velocity
+  Verlet. *Measured:* Velocity Verlet 4.2e-8, Yoshida4 2.6e-14 (the latter is
+  at round-off level), at three force evaluations per step instead of one.
+- A9. Eccentric Kepler orbit (e = 0.9, masses 1 and 0.3, 100 orbits), adaptive
+  Hermite4 with `max dt = T/20`:
+  - with the default `eta = 0.02` the relative energy error stays below 5e-3
+    and with `eta = 0.005` below 2e-4; the error at `eta = 0.005` is at least
+    20x smaller than at 0.02 (accuracy is controlled by `eta`);
+  - the energy error grows linearly with the number of orbits (Hermite is not
+    symplectic), so it exceeds 20x the one-orbit error after 100 orbits;
+  - fixed-step Velocity Verlet needs at least 10x more steps to reach the same
+    error as `eta = 0.02`.
+  *Calibrated in milestone 4, measured:* `eta` 0.02: error 2.7e-3 in 17,576
+  steps; 0.01: 4.9e-4 in 24,560; 0.005: 8.6e-5 in 34,573; 0.0025: 1.5e-5 in
+  48,594; 0.00125: 2.7e-6 in 68,626. The error falls by about 5.6x each time
+  `eta` is halved (it scales as steps^-5) and is about 2.6e-5 per orbit at
+  `eta = 0.02`. Velocity Verlet needs 800,000 steps (8,000 per orbit) for the
+  same 2.7e-3, i.e. 45x more. The initial target (1e-7 at `eta = 0.02`) was an
+  unfounded guess: reaching 1e-7 needs `eta` of about 0.0015.
+  **Practical consequence:** use Hermite4 for eccentric orbits and close
+  encounters over tens of orbits; for very long runs (thousands of orbits)
+  prefer Yoshida4 or Velocity Verlet, whose error stays bounded.
 - A10. Adaptive runs hit every requested output time and the end time exactly
   (to round-off) and every step is <= `dt`.
 - A11. `hermite4` with `barnes_hut` is rejected with an error naming both.
+  *Library level (milestone 4):* the combination does not compile, because
+  `Hermite4::step` requires a `JerkForceModel` and `BarnesHutForce` is not one
+  (tested with a concept check). The scenario-level error message is part of T28.
 
 ### Collisions
 

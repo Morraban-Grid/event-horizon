@@ -53,4 +53,17 @@ struct GravityParams {
 void compute_accelerations(const Bodies& bodies, const GravityParams& params,
                            Accelerations& out);
 
+/// Computes accelerations and jerks (da/dt along straight-line motion of every
+/// body at its current velocity) with the direct O(N^2) sum, in one pass:
+///
+///   j_i = G * sum_j m_j [ v_ij / rho^3 - 3 (r_ij . v_ij) r_ij / rho^5 ],
+///   rho^2 = |r_ij|^2 + eps^2
+///
+/// The accelerations are bitwise identical to compute_accelerations. As there,
+/// each entry is computed by one thread in a fixed order, so both outputs are
+/// bitwise identical for any thread count. Coincident pairs with eps = 0 are
+/// skipped. Throws ValidationError for invalid parameters.
+void compute_acceleration_and_jerk(const Bodies& bodies, const GravityParams& params,
+                                   Accelerations& acc, Accelerations& jerk);
+
 }  // namespace eh

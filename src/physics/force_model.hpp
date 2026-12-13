@@ -40,6 +40,11 @@ public:
         compute_accelerations(bodies, params_, out);
     }
 
+    /// Accelerations and jerks in one pass (see compute_acceleration_and_jerk).
+    void compute(const Bodies& bodies, Accelerations& acc, Jerks& jerk) const {
+        compute_acceleration_and_jerk(bodies, params_, acc, jerk);
+    }
+
     const GravityParams& params() const { return params_; }
 
 private:
@@ -47,5 +52,6 @@ private:
 };
 
 static_assert(ForceModel<DirectForce>);
+static_assert(JerkForceModel<DirectForce>);
 
 }  // namespace eh

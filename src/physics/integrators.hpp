@@ -12,6 +12,34 @@ namespace eh {
 namespace detail {
 /// Throws ValidationError for a bad step or accelerations that were not primed.
 void check_step(const Bodies& bodies, const Accelerations& acc, double dt);
+
+/// One kick-drift-kick Leapfrog sub-step of signed length `h` (no validation:
+/// composition schemes such as Yoshida4 need a negative sub-step). On entry
+/// `acc` holds the accelerations at the current positions, on exit at the new ones.
+template <ForceModel F>
+void kick_drift_kick(Bodies& bodies, Accelerations& acc, const F& force, double h) {
+    const std::size_t n = bodies.size();
+    const double half = 0.5 * h;
+
+    // Kick (half), drift (full).
+    for (std::size_t i = 0; i < n; ++i) {
+        bodies.vx()[i] += half * acc.ax[i];
+        bodies.vy()[i] += half * acc.ay[i];
+        bodies.vz()[i] += half * acc.az[i];
+        bodies.px()[i] += h * bodies.vx()[i];
+        bodies.py()[i] += h * bodies.vy()[i];
+        bodies.pz()[i] += h * bodies.vz()[i];
+    }
+
+    force.compute(bodies, acc);
+
+    // Kick (half) with the new accelerations.
+    for (std::size_t i = 0; i < n; ++i) {
+        bodies.vx()[i] += half * acc.ax[i];
+        bodies.vy()[i] += half * acc.ay[i];
+        bodies.vz()[i] += half * acc.az[i];
+    }
+}
 }  // namespace detail
 
 /// A time integrator advances `bodies` by one fixed step `dt` using a force
@@ -36,27 +64,7 @@ public:
     template <ForceModel F>
     void step(Bodies& bodies, Accelerations& acc, const F& force, double dt) {
         detail::check_step(bodies, acc, dt);
-        const std::size_t n = bodies.size();
-        const double half = 0.5 * dt;
-
-        // Kick (half), drift (full).
-        for (std::size_t i = 0; i < n; ++i) {
-            bodies.vx()[i] += half * acc.ax[i];
-            bodies.vy()[i] += half * acc.ay[i];
-            bodies.vz()[i] += half * acc.az[i];
-            bodies.px()[i] += dt * bodies.vx()[i];
-            bodies.py()[i] += dt * bodies.vy()[i];
-            bodies.pz()[i] += dt * bodies.vz()[i];
-        }
-
-        force.compute(bodies, acc);
-
-        // Kick (half) with the new accelerations.
-        for (std::size_t i = 0; i < n; ++i) {
-            bodies.vx()[i] += half * acc.ax[i];
-            bodies.vy()[i] += half * acc.ay[i];
-            bodies.vz()[i] += half * acc.az[i];
-        }
+        detail::kick_drift_kick(bodies, acc, force, dt);
     }
 
     void step(Bodies& bodies, Accelerations& acc, const GravityParams& params, double dt) {
@@ -103,7 +111,33 @@ private:
     Accelerations previous_;  // reused buffer, avoids per-step allocation
 };
 
+/// Yoshida's fourth-order symplectic integrator (spec 002 R6): three Leapfrog
+/// sub-steps of lengths w1 dt, w0 dt and w1 dt, with
+///
+///   w1 = 1 / (2 - 2^(1/3)) = 1.3512...,   w0 = -2^(1/3) / (2 - 2^(1/3)) = -1.7024...
+///
+/// The middle sub-step goes backwards in time. Each step costs three force
+/// evaluations; the error shrinks as dt^4 instead of dt^2.
+class Yoshida4 {
+public:
+    template <ForceModel F>
+    void step(Bodies& bodies, Accelerations& acc, const F& force, double dt) {
+        detail::check_step(bodies, acc, dt);
+        detail::kick_drift_kick(bodies, acc, force, kW1 * dt);
+        detail::kick_drift_kick(bodies, acc, force, kW0 * dt);
+        detail::kick_drift_kick(bodies, acc, force, kW1 * dt);
+    }
+
+    void step(Bodies& bodies, Accelerations& acc, const GravityParams& params, double dt) {
+        step(bodies, acc, DirectForce(params), dt);
+    }
+
+    static constexpr double kW1 = 1.3512071919596578;
+    static constexpr double kW0 = -1.7024143839193153;
+};
+
 static_assert(Integrator<Leapfrog>);
 static_assert(Integrator<VelocityVerlet>);
+static_assert(Integrator<Yoshida4>);
 
 }  // namespace eh

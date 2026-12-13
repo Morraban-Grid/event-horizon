@@ -25,13 +25,13 @@ task of their own.
 - [x] T14. Benchmarks and scaling report; calibrate A2, A4, A5, A6 and amend the spec with measured values. (A4, A5)
 
 ## Milestone 4: Integrators and adaptive stepping
-- [ ] T15. Yoshida4 integrator. (R6)
-- [ ] T16. Direct jerk kernel (parallel, bitwise thread-independent). (R7)
-- [ ] T17. Hermite4 fixed-step integrator. (R7)
-- [ ] T18. Aarseth criterion, adaptive stepper, clipping to output times. (R8, R9, A10)
-- [ ] T19. Tests: convergence orders, Yoshida versus Verlet drift. (A7, A8)
-- [ ] T20. Test: eccentric Kepler orbit with adaptive Hermite. (A9)
-- [ ] T21. Rejection of `hermite4` with `barnes_hut`. (R7, A11)
+- [x] T15. Yoshida4 integrator. (R6)
+- [x] T16. Direct jerk kernel (parallel, bitwise thread-independent). (R7)
+- [x] T17. Hermite4 fixed-step integrator. (R7)
+- [x] T18. Aarseth criterion, adaptive stepper, clipping to output times. (R8, R9, A10)
+- [x] T19. Tests: convergence orders, Yoshida versus Verlet drift. (A7, A8)
+- [x] T20. Test: eccentric Kepler orbit with adaptive Hermite. (A9)
+- [x] T21. Rejection of `hermite4` with `barnes_hut`: compile-time at library level (done); the scenario-level message moves to T28. (R7, A11)
 
 ## Milestone 5: Collisions
 - [ ] T22. Parallel pair detection (direct and octree query) into reusable buffers. (R12, N1)
@@ -42,7 +42,7 @@ task of their own.
 - [ ] T27. Tests: head-on merger, conservation, three-body overlap. (A12, A13, A14)
 
 ## Milestone 6: I/O and driver
-- [ ] T28. Scenario keys, cross-validation and error messages. (R5, R9, R17, N4)
+- [ ] T28. Scenario keys, cross-validation and error messages, including the runtime error for `hermite4` with `barnes_hut` naming both. (R5, R7, R9, R17, A11, N4)
 - [ ] T29. Binary format v2, v1 reader, committed v1 fixture, CSV stable ids. (R19, A17)
 - [ ] T30. Driver: `end_time`, time-based output, `diagnostics_interval`, collisions stage. (R9, R18)
 - [ ] T31. CLI: options, large-N diagnostics warning. (R18)
