@@ -18,11 +18,11 @@ task of their own.
 - [x] T9. Test: momentum behaviour of Barnes-Hut. (A6)
 
 ## Milestone 3: Parallel build and performance
-- [ ] T10. Parallel Morton keys and deterministic parallel sort. (R4)
-- [ ] T11. Parallel subtree build with serial-reference equivalence test. (R4, A3)
+- [x] T10. Parallel Morton keys and deterministic parallel sort. (R4)
+- [x] T11. Parallel subtree build with serial-reference equivalence test. (R4, A3)
 - [x] T12. Parallel traversal, bitwise equality across 1/2/4/8 threads. (R4, A3, N1)
 - [x] T13. No-allocation tests for build and traversal. (N3, A19)
-- [ ] T14. Benchmarks and scaling report; calibrate A2, A4, A5, A6 and amend the spec with measured values. (A4, A5)
+- [x] T14. Benchmarks and scaling report; calibrate A2, A4, A5, A6 and amend the spec with measured values. (A4, A5)
 
 ## Milestone 4: Integrators and adaptive stepping
 - [ ] T15. Yoshida4 integrator. (R6)

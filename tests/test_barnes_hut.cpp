@@ -159,7 +159,9 @@ TEST_CASE("A2: error decreases with theta and meets the targets", "[barnes-hut][
 }
 
 TEST_CASE("A3: accelerations are bitwise identical for any thread count", "[barnes-hut][A3][N1]") {
-    const Bodies bodies = uniform_sphere(3000, 7, 0.05);
+    // The traversal is what runs in parallel here. The parallel tree build is
+    // covered separately: test_octree.cpp proves it produces the identical tree.
+    const Bodies bodies = uniform_sphere(5000, 7, 0.05);
 
     Accelerations reference;
     BarnesHutForce(params(0.05, 1), 0.5).compute(bodies, reference);

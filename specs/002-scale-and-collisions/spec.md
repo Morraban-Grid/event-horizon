@@ -56,8 +56,8 @@ Non-goals (later specs or never):
   `theta = 0` must reproduce the direct sum.
 - R4. **Parallelism.** Tree traversal runs in parallel over bodies. The tree
   and the resulting accelerations are **bitwise identical for any thread
-  count** (extends spec 001 N1). Tree construction must be deterministic and
-  parallel for large N (see plan).
+  count** (extends spec 001 N1). Tree construction is deterministic and
+  parallel for large N (see plan and the A5 measurements for when it pays off).
 - R5. `barnes_hut` is selectable from scenarios (`force = "barnes_hut"`,
   `theta = 0.5`). `theta` must be in (0, 2]; `theta = 0` is allowed only in
   tests through the library API.
@@ -159,12 +159,24 @@ values recorded here* (lesson from spec 001, A4).
   (2e-2 and 5e-3) were loose; the new ones keep about 2x margin.
 - A3. Bitwise identical accelerations for 1, 2, 4 and 8 threads (R4, N1).
 - A4. Single-thread speedup of `barnes_hut` over `direct` at N = 100,000 is at
-  least 20x **[calibrate]**; `barnes_hut` is faster than `direct` for
-  N >= 2,000.
+  least 30x; `barnes_hut` is faster than `direct` for N >= 2,000.
+  *Calibrated in milestone 3 (2026-12-13), measured* (theta 0.5, uniform
+  cluster, 1 thread): 100,000 bodies: 25.6 s direct vs 0.57 s tree = 44.9x;
+  50,000: 28.3x; 20,000: 12.9x; 10,000: 8.0x; 5,000: 5.3x; 2,000: 2.8x;
+  1,000: 1.8x; 500: 1.1x (break-even near 500 bodies). Initial target was 20x.
 - A5. Strong scaling of the force evaluation (tree build included) at
-  N = 100,000: speedup >= 2.5x with 4 threads **[calibrate]**. Speedups with 8 or
-  more threads are recorded when an 8-core machine is available, but are not
-  a criterion (lesson from spec 001, A5).
+  N = 100,000: speedup >= 3.0x with 4 threads. Speedups with 8 or more threads
+  are recorded when an 8-core machine is available, but are not a criterion
+  (lesson from spec 001, A5).
+  *Calibrated in milestone 3, measured on 4 hardware threads:* 2 threads 1.93x
+  to 2.00x, 4 threads 3.38x to 3.72x across runs (85% to 93% efficiency); 8
+  threads (oversubscribed) about 3.0x to 3.7x. Initial target was 2.5x.
+  Traversal uses dynamic scheduling in chunks of 32 bodies: the static split
+  gave only 3.16x (79%) because bodies in dense regions open far more nodes.
+  **Parallel build gain is modest** (memory-bound sort and subtree copy): at
+  100,000 bodies 8.5 ms serial vs 6.4 ms with 4 threads, at 1,000,000 bodies
+  131 ms vs 109 ms. It is used only above `Octree::kParallelBuildMin` = 32,768
+  bodies, the measured break-even; below that threads cost more than they save.
 - A6. With `barnes_hut`, forces are not pairwise antisymmetric, so momentum is
   *not* conserved to round-off; instead `|P| / sum(m|v|) < 5e-4` over 1,000 steps
   of a virialized 1,000-body cluster. (Spec 001 A4 applies only to `direct`,

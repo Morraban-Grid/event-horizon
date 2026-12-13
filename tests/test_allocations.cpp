@@ -9,12 +9,14 @@
 #include <cstdlib>
 #include <memory>
 #include <new>
+#include <utility>
 
 #include "io/async_writer.hpp"
 #include "orbit_helpers.hpp"
 #include "physics/barnes_hut.hpp"
 #include "physics/diagnostics.hpp"
 #include "physics/integrators.hpp"
+#include "spatial/octree.hpp"
 #include "random_helpers.hpp"
 
 namespace {
@@ -124,6 +126,23 @@ TEST_CASE("N3: Barnes-Hut tree build and traversal do not allocate", "[allocatio
         for (int i = 0; i < 50; ++i) integrator.step(bodies, acc, force, 1e-3);
         CHECK(probe.count() == 0);
     }
+}
+
+TEST_CASE("N3: the parallel octree build does not allocate", "[allocations][N3]") {
+    eh::Bodies bodies = eh::testing::make_cluster(5000, 5);
+    eh::Octree tree;
+    // min_parallel_bodies = 0 forces the parallel path on this small system.
+    for (int i = 0; i < 10; ++i) {
+        for (std::size_t b = 0; b < bodies.size(); b += 3) bodies.px()[b] += 1e-4;
+        tree.build(bodies, 4, 0);  // warm-up
+    }
+
+    AllocationProbe probe;
+    for (int i = 0; i < 30; ++i) {
+        for (std::size_t b = 0; b < bodies.size(); b += 3) bodies.px()[b] += 1e-4;
+        tree.build(bodies, 4, 0);
+    }
+    CHECK(probe.count() == 0);
 }
 
 TEST_CASE("N4 probe control: the probe does detect allocations", "[allocations][N4]") {

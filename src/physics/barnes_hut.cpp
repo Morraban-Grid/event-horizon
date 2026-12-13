@@ -23,7 +23,7 @@ void BarnesHutForce::compute(const Bodies& bodies, Accelerations& out) const {
 
     const std::size_t n = bodies.size();
     [[maybe_unused]] const int nt = effective_threads(gravity_.threads, n);
-    tree_.build(bodies);
+    tree_.build(bodies, nt);
     out.reset(n);
     if (n == 0) return;
 
@@ -47,7 +47,10 @@ void BarnesHutForce::compute(const Bodies& bodies, Accelerations& out) const {
     // Signed loop index: OpenMP 2.0 (MSVC) does not accept unsigned variables.
     const auto count = static_cast<std::ptrdiff_t>(n);
 #ifdef _OPENMP
-#pragma omp parallel for schedule(static) num_threads(nt) if (nt > 1)
+    // Dynamic chunks balance the load: bodies in dense regions open far more nodes
+    // than isolated ones. Each result depends only on its own body, so the
+    // schedule cannot change the output.
+#pragma omp parallel for schedule(dynamic, 32) num_threads(nt) if (nt > 1)
 #endif
     for (std::ptrdiff_t rr = 0; rr < count; ++rr) {
         const auto r = static_cast<std::uint32_t>(rr);

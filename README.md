@@ -103,6 +103,19 @@ i7-13620H exposed as 4 threads under WSL2):
 | 2 | 123.0 ms | 1.96 | 98% |
 | 4 | 63.4 ms | 3.81 | 95% |
 
+Barnes-Hut tree gravity (`eh_scaling 100000 3 barnes_hut`, theta = 0.5,
+100,000 bodies, same machine):
+
+| Threads | Force evaluation (tree build included) | Speedup | Efficiency |
+|---------|----------------------------------------|---------|------------|
+| 1 | 529 ms | 1.00 | 100% |
+| 2 | 264 ms | 2.00 | 100% |
+| 4 | 142 ms | 3.72 | 93% |
+
+On one thread the tree is 45x faster than the direct sum at 100,000 bodies
+(0.57 s against 25.6 s per force evaluation); run `eh_scaling 2 3 compare` to
+see the crossover.
+
 Run it yourself:
 
 ```sh

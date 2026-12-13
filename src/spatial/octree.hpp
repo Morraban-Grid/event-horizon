@@ -41,8 +41,17 @@ public:
     /// Deepest level: a node at this level has no children.
     static constexpr int kMaxLevel = 21;
 
-    /// Rebuilds the tree. An empty `bodies` gives an empty tree.
-    void build(const Bodies& bodies);
+    /// Systems smaller than this are built serially: below roughly this size the
+    /// cost of starting threads and copying subtrees outweighs the gain (measured
+    /// break-even near 20,000 bodies with 4 threads).
+    static constexpr std::size_t kParallelBuildMin = 32768;
+
+    /// Rebuilds the tree with `threads` logical threads. An empty `bodies` gives
+    /// an empty tree. Systems with fewer than `min_parallel_bodies` bodies are
+    /// built serially (tests lower it to exercise the parallel path on small
+    /// inputs). The result is identical for any thread count.
+    void build(const Bodies& bodies, int threads = 1,
+               std::size_t min_parallel_bodies = kParallelBuildMin);
 
     bool empty() const { return nodes_.empty(); }
     const std::vector<Node>& nodes() const { return nodes_; }
@@ -63,14 +72,54 @@ public:
     double root_side() const { return root_side_; }
 
 private:
-    std::uint32_t build_node(std::uint32_t first, std::uint32_t last, int level);
+    struct SortItem {
+        std::uint64_t key;
+        std::uint32_t index;
+    };
+    /// A subtree built independently (and in parallel) below the top levels.
+    struct Task {
+        std::uint32_t first, last;
+        int level;
+        std::size_t offset;  // position of its first node in the final array
+    };
+    /// A node of the top levels, assembled after the tasks are built.
+    struct TopNode {
+        std::uint32_t first, last;
+        int level;
+        std::size_t index, end;
+    };
+
+    /// Levels above this are built serially; the subtrees at this level are the
+    /// parallel tasks (at most 8^3 = 512).
+    static constexpr int kTaskLevel = 3;
+    static constexpr int kMaxBuildThreads = 64;
+
+    static bool is_task(std::uint32_t first, std::uint32_t last, int level) {
+        return last - first == 1 || level >= kTaskLevel;
+    }
+    static bool is_leaf_case(std::uint32_t first, std::uint32_t last, int level) {
+        return last - first == 1 || level == kMaxLevel;
+    }
+
+    SortItem* sort_items(int threads);
+    int split_runs(std::uint32_t first, std::uint32_t last, int level, std::uint32_t* bounds) const;
+    void build_node(std::vector<Node>& out, std::uint32_t first, std::uint32_t last, int level) const;
+    void finish_leaf(Node& node) const;
+    static void finish_internal(Node* nodes, std::size_t index, std::size_t end);
+    void build_parallel(int threads);
+    void collect_tasks(std::uint32_t first, std::uint32_t last, int level);
+    void layout(std::uint32_t first, std::uint32_t last, int level, std::size_t& cursor,
+                std::size_t& next_task);
 
     std::vector<Node> nodes_;
-    std::vector<std::uint64_t> body_keys_;  // Morton key by body index (scratch)
-    std::vector<std::uint64_t> keys_;       // Morton key by rank
+    std::vector<SortItem> items_, items_tmp_;
+    std::vector<std::uint64_t> keys_;  // Morton key by rank
     std::vector<std::uint32_t> order_;
     std::vector<std::uint32_t> rank_;
     std::vector<double> sm_, sx_, sy_, sz_;
+    std::vector<Task> tasks_;
+    std::vector<TopNode> top_;
+    std::vector<std::vector<Node>> task_nodes_;
     double root_side_ = 0.0;
 };
 

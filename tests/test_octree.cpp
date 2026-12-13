@@ -171,3 +171,122 @@ TEST_CASE("Rebuilding reuses the buffers", "[octree]") {
     }
     CHECK(tree.nodes().capacity() == capacity);
 }
+
+// ---------------------------------------------------------------------------
+// Parallel build (spec 002 R4, T11): identical to the serial reference.
+// ---------------------------------------------------------------------------
+
+namespace {
+
+void require_identical(const Octree& a, const Octree& b) {
+    REQUIRE(a.nodes().size() == b.nodes().size());
+    for (std::size_t k = 0; k < a.nodes().size(); ++k) {
+        const auto& x = a.nodes()[k];
+        const auto& y = b.nodes()[k];
+        // Exact equality on purpose: the parallel build must do the same arithmetic.
+        REQUIRE(x.mass == y.mass);
+        REQUIRE(x.cx == y.cx);
+        REQUIRE(x.cy == y.cy);
+        REQUIRE(x.cz == y.cz);
+        REQUIRE(x.side == y.side);
+        REQUIRE(x.first == y.first);
+        REQUIRE(x.last == y.last);
+        REQUIRE(x.skip == y.skip);
+    }
+    CHECK(a.order() == b.order());
+    CHECK(a.rank() == b.rank());
+    CHECK(a.sorted_mass() == b.sorted_mass());
+    CHECK(a.sorted_x() == b.sorted_x());
+    CHECK(a.sorted_y() == b.sorted_y());
+    CHECK(a.sorted_z() == b.sorted_z());
+    CHECK(a.root_side() == b.root_side());
+}
+
+/// Two dense blobs plus a sparse halo: very uneven subtree sizes.
+Bodies clustered(std::size_t n, unsigned long long seed) {
+    eh::testing::Lcg rng(seed);
+    Bodies b;
+    for (std::size_t i = 0; i < n; ++i) {
+        const double r = rng.next();
+        eh::Vec3 centre = r < 0.45 ? eh::Vec3{0, 0, 0} : r < 0.9 ? eh::Vec3{3, 3, 3} : eh::Vec3{1, 1, 1};
+        const double spread = r < 0.9 ? 0.02 : 2.0;
+        b.add(0.5 + rng.next(),
+              centre + eh::Vec3{(rng.next() - 0.5) * spread, (rng.next() - 0.5) * spread,
+                                (rng.next() - 0.5) * spread},
+              {});
+    }
+    return b;
+}
+
+}  // namespace
+
+TEST_CASE("The parallel build equals the serial build", "[octree][parallel][N1]") {
+    struct Case {
+        const char* name;
+        Bodies bodies;
+    };
+    Bodies coincident;
+    for (int i = 0; i < 300; ++i) coincident.add(1.0, {2, 2, 2}, {});
+    for (int i = 0; i < 50; ++i) coincident.add(1.0, {double(i) * 0.1, 0, 0}, {});
+    Bodies massless;
+    for (int i = 0; i < 200; ++i) massless.add(0.0, {double(i % 13), double(i % 7), double(i % 5)}, {});
+    Bodies line;  // all on one axis: degenerate bounding box
+    for (int i = 0; i < 500; ++i) line.add(1.0, {double(i) * 0.01, 0, 0}, {});
+
+    std::vector<Case> cases;
+    cases.push_back({"uniform 5000", eh::testing::make_cluster(5000, 1)});
+    cases.push_back({"clustered 6000", clustered(6000, 2)});
+    cases.push_back({"coincident", coincident});
+    cases.push_back({"massless", massless});
+    cases.push_back({"line", line});
+    cases.push_back({"tiny 2", eh::testing::make_cluster(2, 3)});
+    cases.push_back({"tiny 3", eh::testing::make_cluster(3, 3)});
+    cases.push_back({"tiny 9", eh::testing::make_cluster(9, 3)});
+    {
+        Bodies one;
+        one.add(1.0, {1, 2, 3}, {});
+        cases.push_back({"single body", one});
+    }
+
+    for (const auto& c : cases) {
+        Octree reference;
+        reference.build(c.bodies, 1);
+        for (int threads : {2, 3, 4, 8, 64}) {
+            INFO(c.name << ", threads = " << threads);
+            Octree parallel;
+            parallel.build(c.bodies, threads, /*min_parallel_bodies=*/0);
+            require_identical(reference, parallel);
+            check_invariants(parallel, c.bodies);
+        }
+    }
+}
+
+TEST_CASE("Small systems are built serially by default", "[octree][parallel]") {
+    // Below the threshold the thread count is irrelevant; above it the parallel
+    // path is used and still matches.
+    const Bodies small = eh::testing::make_cluster(Octree::kParallelBuildMin - 1, 6);
+    const Bodies large = eh::testing::make_cluster(Octree::kParallelBuildMin + 100, 6);
+    for (const Bodies* bodies : {&small, &large}) {
+        Octree serial;
+        Octree threaded;
+        serial.build(*bodies, 1);
+        threaded.build(*bodies, 4);
+        require_identical(serial, threaded);
+    }
+}
+
+TEST_CASE("The parallel build is stable across rebuilds and reuses its buffers", "[octree][parallel]") {
+    Bodies bodies = clustered(6000, 9);
+    Octree tree;
+    tree.build(bodies, 4, 0);
+    const auto capacity = tree.nodes().capacity();
+
+    for (int i = 0; i < 6; ++i) {
+        for (std::size_t b = 0; b < bodies.size(); b += 7) bodies.px()[b] += 1e-4;
+        tree.build(bodies, 4, 0);
+        Octree reference;
+        reference.build(bodies, 1);
+        require_identical(reference, tree);
+    }
+    CHECK(tree.nodes().capacity() == capacity);
+}
