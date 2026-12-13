@@ -140,6 +140,27 @@ int main(int argc, char** argv) {
         ->check(CLI::Range(2, 10000000))
         ->capture_default_str();
     cluster->add_option("--seed", cluster_args.options.seed, "Random seed")->capture_default_str();
+    std::string model = "uniform";
+    std::string integrator = "velocity_verlet";
+    std::string force = "direct";
+    cluster->add_option("--model", model, "Cluster shape")
+        ->check(CLI::IsMember({"uniform", "cold", "plummer"}))
+        ->capture_default_str();
+    cluster->add_option("--integrator", integrator, "Integrator written to the scenario")
+        ->check(CLI::IsMember({"leapfrog", "velocity_verlet", "yoshida4", "hermite4"}))
+        ->capture_default_str();
+    cluster->add_option("--force", force, "Force model written to the scenario")
+        ->check(CLI::IsMember({"direct", "barnes_hut"}))
+        ->capture_default_str();
+    cluster->add_option("--theta", cluster_args.options.theta, "Barnes-Hut opening angle")
+        ->capture_default_str();
+    cluster->add_option("--radius", cluster_args.options.radius,
+                        "Collision radius of every body (0 = point masses)")
+        ->capture_default_str();
+    cluster->add_flag("--collisions", cluster_args.options.collisions, "Enable collisions");
+    cluster->add_option("--diagnostics-interval", cluster_args.options.diagnostics_interval,
+                        "Steps between diagnostics rows")
+        ->capture_default_str();
     cluster->add_option("--dt", cluster_args.options.dt, "Time step")->capture_default_str();
     cluster->add_option("--steps", cluster_args.options.steps, "Number of steps")
         ->capture_default_str();
@@ -149,6 +170,18 @@ int main(int argc, char** argv) {
 
     try {
         app.parse(argc, argv);
+        if (cluster->parsed()) {
+            cluster_args.options.model = model == "cold"      ? eh::ClusterModel::Cold
+                                         : model == "plummer" ? eh::ClusterModel::Plummer
+                                                              : eh::ClusterModel::Uniform;
+            cluster_args.options.integrator =
+                integrator == "leapfrog"     ? eh::IntegratorKind::Leapfrog
+                : integrator == "yoshida4"   ? eh::IntegratorKind::Yoshida4
+                : integrator == "hermite4"   ? eh::IntegratorKind::Hermite4
+                                             : eh::IntegratorKind::VelocityVerlet;
+            cluster_args.options.force =
+                force == "barnes_hut" ? eh::ForceKind::BarnesHut : eh::ForceKind::Direct;
+        }
     } catch (const CLI::ParseError& e) {
         return app.exit(e);
     }
