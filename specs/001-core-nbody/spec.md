@@ -1,36 +1,90 @@
 # 001 - Core N-body simulation (v0.1)
 
-Status: Draft
+Status: Draft (ready for review)
 
-## Summary
+## 1. Summary
 
-A headless library and CLI that advances a set of gravitating point bodies in
-time and writes their state to disk.
+A headless C++20 library (`eh_core`) and a CLI (`event-horizon`) that advance a
+set of gravitating point bodies in time and write their state to disk. This is
+the foundation for every later spec (Barnes-Hut, post-Newtonian black holes,
+rendering).
 
-## Requirements
+## 2. Goals and non-goals
 
-- R1. Bodies have mass, position and velocity (3D, `double`), stored as
-  Structure of Arrays.
-- R2. Newtonian gravity with configurable softening length.
-- R3. Symplectic integrators: Leapfrog and Velocity Verlet, selectable at
-  configuration time.
-- R4. The pairwise force loop is parallelized (OpenMP); results must not depend
-  on thread count beyond a documented floating-point tolerance.
-- R5. Output of snapshots to CSV and a compact binary format at a configurable
-  interval.
-- R6. Diagnostics: total energy, linear momentum and angular momentum per step.
+Goals: correctness validated against analytic solutions, a clean extensible
+architecture, and a parallel force computation that scales.
 
-## Acceptance criteria
+Non-goals (later specs): rendering, relativistic effects, collisions,
+Barnes-Hut, adaptive time steps, GPU.
 
-- A1. Two-body circular orbit: relative energy drift < 1e-6 after 1000 orbits.
-- A2. Chenciner-Montgomery figure-eight orbit stays periodic over 100 periods.
-- A3. N = 10,000 bodies: speedup >= 5x with 8 threads versus 1 thread.
-- A4. The test suite passes under ASan, UBSan and TSan.
+## 3. Definitions
 
-## Out of scope
+- **Body**: a point mass with position and velocity in 3D.
+- **Step**: one integrator advance by a fixed `dt`.
+- **Snapshot**: the full state of all bodies at one instant.
+- **Natural units**: G = 1; length, mass and time scales are defined by the
+  scenario (see R9).
 
-Rendering, relativistic effects, collisions, Barnes-Hut (planned for later specs).
+## 4. Functional requirements
 
-## Open questions
+- R1. **Body storage.** Mass, position and velocity as `double`, stored as
+  Structure of Arrays (separate contiguous arrays per component).
+- R2. **Gravity.** Newtonian pairwise acceleration with a Plummer softening
+  length `eps >= 0`: `a_i = G * sum_j m_j (r_j - r_i) / (|r_j - r_i|^2 + eps^2)^(3/2)`.
+- R3. **Integrators.** Leapfrog (kick-drift-kick) and Velocity Verlet,
+  selected by name in the configuration. Both must be second-order and symplectic.
+- R4. **Parallel forces.** The pairwise loop is parallelized with OpenMP and
+  must also build and run correctly with OpenMP disabled (serial fallback).
+- R5. **Snapshot output.** CSV (human readable) and a compact little-endian
+  binary format with a versioned header. Written every `output_interval` steps.
+- R6. **Diagnostics.** Per step: kinetic energy, potential energy, total energy,
+  linear momentum, angular momentum, and the relative energy drift vs. step 0.
+- R7. **Scenario input.** A TOML file defines bodies, integrator, `dt`, step
+  count, softening, output interval and thread count.
+- R8. **CLI.** `event-horizon run <scenario.toml> [--threads N] [--out DIR]`
+  and `event-horizon --version`. Non-zero exit code and a clear message on
+  invalid input.
+- R9. **Units.** The core works in natural units (G = 1). Scenarios may declare
+  a unit system for documentation; conversion helpers live in `core/units`.
+- R10. **Built-in scenarios** under `scenarios/`: `two-body-circular`,
+  `figure-eight`, and `random-cluster` (seeded, N configurable).
 
-- Bitwise reproducibility across thread counts: required or only tolerance-based?
+## 5. Non-functional requirements
+
+- N1. **Determinism.** For a fixed thread count and seed the result is
+  bitwise reproducible. Across different thread counts, results must agree
+  within a documented relative tolerance (`1e-12` per step for N <= 1000).
+  Rationale: parallel reductions change summation order.
+- N2. **Portability.** Builds with GCC 11+, Clang 14+ and MSVC 19.30+ on Linux,
+  Windows and macOS.
+- N3. **Thread safety.** No data races; the test suite passes under TSan on
+  Linux and macOS (Clang/GCC).
+- N4. **Memory.** No per-step heap allocation in the integration loop.
+- N5. **Validation.** Invalid input (negative mass, NaN, zero bodies, `dt <= 0`)
+  is rejected with an explicit error before the simulation starts.
+
+## 6. Acceptance criteria
+
+- A1. Two-body circular orbit (mass ratio 1:1000): relative energy drift
+  < 1e-6 after 1000 orbits with `dt = T/1000`.
+- A2. Two-body orbit period matches Kepler's third law within 1e-4.
+- A3. Chenciner-Montgomery figure-eight stays periodic: position error
+  < 1e-3 after 100 periods.
+- A4. Total linear momentum stays below 1e-12 (absolute) for a zero-momentum
+  start, and angular momentum drift < 1e-10 relative.
+- A5. Performance: N = 10,000 bodies, speedup >= 5x with 8 threads vs. 1 thread
+  on an 8+ core machine (recorded by the benchmark, not a hard CI gate).
+- A6. The unit tests pass under ASan, UBSan and TSan.
+- A7. Binary snapshots round-trip: write then read yields identical data.
+- A8. Every invalid-input case in N5 has a test asserting the error.
+
+## 7. Resolved decisions
+
+- Reproducibility is **per thread count** (bitwise) and **tolerance-based
+  across thread counts** (see N1). Recorded in ADR 0002.
+- Natural units internally, G = 1 (ADR 0003).
+
+## 8. Open questions
+
+- Should the binary format store `float` positions optionally to save space?
+  (Default: no, `double` only, for v0.1.)

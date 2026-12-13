@@ -1,0 +1,39 @@
+# 001 - Tasks
+
+Legend: [ ] todo, [x] done. Each task lists the spec items it satisfies.
+
+## Milestone 1: Core types
+- [ ] T1. `Vec3` and basic math helpers. (R1)
+- [ ] T2. `Bodies` SoA container with validation. (R1, N5, A8)
+- [ ] T3. Error types and result reporting. (N5)
+
+## Milestone 2: Gravity
+- [ ] T4. Serial softened gravity kernel. (R2)
+- [ ] T5. Test: two-body acceleration against the analytic value. (R2)
+
+## Milestone 3: Integrators and diagnostics
+- [ ] T6. Leapfrog integrator. (R3)
+- [ ] T7. Velocity Verlet integrator. (R3)
+- [ ] T8. Diagnostics: energies, momenta, drift. (R6)
+- [ ] T9. Test: circular orbit drift and Kepler period. (A1, A2)
+
+## Milestone 4: Parallelism
+- [ ] T10. OpenMP kernel with serial fallback. (R4)
+- [ ] T11. Test: results across 1/2/4/8 threads within tolerance. (N1)
+- [ ] T12. Test: bitwise reproducibility at fixed thread count. (N1)
+
+## Milestone 5: I/O
+- [ ] T13. TOML scenario loader with validation. (R7, N5)
+- [ ] T14. CSV snapshot writer. (R5)
+- [ ] T15. Binary snapshot writer and reader. (R5, A7)
+- [ ] T16. Async writer thread with bounded SPSC queue. (R5, N4)
+
+## Milestone 6: CLI and scenarios
+- [ ] T17. CLI (`run`, `--threads`, `--out`, `--version`). (R8)
+- [ ] T18. Scenarios: two-body, figure-eight, random cluster. (R10)
+- [ ] T19. Test: figure-eight periodicity, momentum conservation. (A3, A4)
+
+## Milestone 7: Quality
+- [ ] T20. Strong-scaling benchmark. (A5)
+- [ ] T21. CI jobs for ASan, UBSan, TSan. (A6, N3)
+- [ ] T22. Document usage in README and finalize ADRs.
