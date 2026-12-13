@@ -8,4 +8,9 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 option(EH_BUILD_TESTS "Build tests" ON)
 
-include(CTest)
+add_subdirectory(src)
+
+if(EH_BUILD_TESTS)
+    include(CTest)
+    add_subdirectory(tests)
+endif()

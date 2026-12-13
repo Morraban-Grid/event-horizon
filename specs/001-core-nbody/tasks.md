@@ -3,9 +3,9 @@
 Legend: [ ] todo, [x] done. Each task lists the spec items it satisfies.
 
 ## Milestone 1: Core types
-- [ ] T1. `Vec3` and basic math helpers. (R1)
-- [ ] T2. `Bodies` SoA container with validation. (R1, N5, A8)
-- [ ] T3. Error types and result reporting. (N5)
+- [x] T1. `Vec3` and basic math helpers. (R1)
+- [x] T2. `Bodies` SoA container with validation. (R1, N5, A8)
+- [x] T3. Error types and result reporting. (N5)
 
 ## Milestone 2: Gravity
 - [ ] T4. Serial softened gravity kernel. (R2)

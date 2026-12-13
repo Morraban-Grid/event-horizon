@@ -1,0 +1,68 @@
+#pragma once
+
+#include <cstddef>
+#include <vector>
+
+#include "core/vec3.hpp"
+
+namespace eh {
+
+/// Collection of point bodies stored as a Structure of Arrays (SoA).
+///
+/// Each physical component lives in its own contiguous array, which keeps
+/// the force kernels cache friendly and SIMD friendly. All arrays always
+/// have the same length.
+class Bodies {
+public:
+    /// Appends a body. Throws ValidationError if the mass is negative or any
+    /// value is not finite. Zero mass is allowed (test particle).
+    void add(double mass, const Vec3& position, const Vec3& velocity);
+
+    /// Reserves capacity for `n` bodies in every array.
+    void reserve(std::size_t n);
+
+    /// Throws ValidationError if there are no bodies or any stored value is
+    /// invalid. Call it before starting a simulation.
+    void validate() const;
+
+    std::size_t size() const { return mass_.size(); }
+    bool empty() const { return mass_.empty(); }
+
+    Vec3 position(std::size_t i) const { return {px_[i], py_[i], pz_[i]}; }
+    Vec3 velocity(std::size_t i) const { return {vx_[i], vy_[i], vz_[i]}; }
+    double mass(std::size_t i) const { return mass_[i]; }
+
+    void set_position(std::size_t i, const Vec3& p) {
+        px_[i] = p.x;
+        py_[i] = p.y;
+        pz_[i] = p.z;
+    }
+    void set_velocity(std::size_t i, const Vec3& v) {
+        vx_[i] = v.x;
+        vy_[i] = v.y;
+        vz_[i] = v.z;
+    }
+
+    // Raw component arrays for hot loops.
+    std::vector<double>& masses() { return mass_; }
+    const std::vector<double>& masses() const { return mass_; }
+    std::vector<double>& px() { return px_; }
+    std::vector<double>& py() { return py_; }
+    std::vector<double>& pz() { return pz_; }
+    std::vector<double>& vx() { return vx_; }
+    std::vector<double>& vy() { return vy_; }
+    std::vector<double>& vz() { return vz_; }
+    const std::vector<double>& px() const { return px_; }
+    const std::vector<double>& py() const { return py_; }
+    const std::vector<double>& pz() const { return pz_; }
+    const std::vector<double>& vx() const { return vx_; }
+    const std::vector<double>& vy() const { return vy_; }
+    const std::vector<double>& vz() const { return vz_; }
+
+private:
+    std::vector<double> mass_;
+    std::vector<double> px_, py_, pz_;
+    std::vector<double> vx_, vy_, vz_;
+};
+
+}  // namespace eh
