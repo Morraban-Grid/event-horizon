@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <vector>
 
 #include "core/vec3.hpp"
@@ -14,9 +15,13 @@ namespace eh {
 /// have the same length.
 class Bodies {
 public:
-    /// Appends a body. Throws ValidationError if the mass is negative or any
-    /// value is not finite. Zero mass is allowed (test particle).
-    void add(double mass, const Vec3& position, const Vec3& velocity);
+    /// Appends a body and gives it the next stable id (0, 1, 2, ... in the order
+    /// of insertion). `radius` is the collision radius; 0 means a point mass.
+    ///
+    /// Throws ValidationError if the mass or radius is negative, any value is
+    /// not finite, or the id space is exhausted. Zero mass is allowed (test
+    /// particle).
+    void add(double mass, const Vec3& position, const Vec3& velocity, double radius = 0.0);
 
     /// Reserves capacity for `n` bodies in every array.
     void reserve(std::size_t n);
@@ -31,6 +36,9 @@ public:
     Vec3 position(std::size_t i) const { return {px_[i], py_[i], pz_[i]}; }
     Vec3 velocity(std::size_t i) const { return {vx_[i], vy_[i], vz_[i]}; }
     double mass(std::size_t i) const { return mass_[i]; }
+    double radius(std::size_t i) const { return radius_[i]; }
+    /// Stable identifier of body `i`; it never changes while the body exists.
+    std::uint32_t id(std::size_t i) const { return id_[i]; }
 
     void set_position(std::size_t i, const Vec3& p) {
         px_[i] = p.x;
@@ -46,6 +54,9 @@ public:
     // Raw component arrays for hot loops.
     std::vector<double>& masses() { return mass_; }
     const std::vector<double>& masses() const { return mass_; }
+    std::vector<double>& radii() { return radius_; }
+    const std::vector<double>& radii() const { return radius_; }
+    const std::vector<std::uint32_t>& ids() const { return id_; }
     std::vector<double>& px() { return px_; }
     std::vector<double>& py() { return py_; }
     std::vector<double>& pz() { return pz_; }
@@ -61,6 +72,9 @@ public:
 
 private:
     std::vector<double> mass_;
+    std::vector<double> radius_;
+    std::vector<std::uint32_t> id_;
+    std::uint32_t next_id_ = 0;
     std::vector<double> px_, py_, pz_;
     std::vector<double> vx_, vy_, vz_;
 };

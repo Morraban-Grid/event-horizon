@@ -1,6 +1,7 @@
 #include "core/bodies.hpp"
 
 #include <cmath>
+#include <limits>
 #include <string>
 
 #include "core/error.hpp"
@@ -9,19 +10,26 @@ namespace eh {
 
 namespace {
 
-void check_body(std::size_t index, double mass, const Vec3& p, const Vec3& v) {
+void check_body(std::size_t index, double mass, const Vec3& p, const Vec3& v, double radius) {
     const std::string who = "body " + std::to_string(index);
     if (!std::isfinite(mass)) throw ValidationError(who + ": mass is not finite");
     if (mass < 0.0) throw ValidationError(who + ": mass must not be negative");
     if (!is_finite(p)) throw ValidationError(who + ": position is not finite");
     if (!is_finite(v)) throw ValidationError(who + ": velocity is not finite");
+    if (!std::isfinite(radius)) throw ValidationError(who + ": radius is not finite");
+    if (radius < 0.0) throw ValidationError(who + ": radius must not be negative");
 }
 
 }  // namespace
 
-void Bodies::add(double mass, const Vec3& position, const Vec3& velocity) {
-    check_body(size(), mass, position, velocity);
+void Bodies::add(double mass, const Vec3& position, const Vec3& velocity, double radius) {
+    check_body(size(), mass, position, velocity, radius);
+    if (next_id_ == std::numeric_limits<std::uint32_t>::max()) {
+        throw ValidationError("too many bodies: the id space is exhausted");
+    }
     mass_.push_back(mass);
+    radius_.push_back(radius);
+    id_.push_back(next_id_++);
     px_.push_back(position.x);
     py_.push_back(position.y);
     pz_.push_back(position.z);
@@ -32,6 +40,8 @@ void Bodies::add(double mass, const Vec3& position, const Vec3& velocity) {
 
 void Bodies::reserve(std::size_t n) {
     mass_.reserve(n);
+    radius_.reserve(n);
+    id_.reserve(n);
     px_.reserve(n);
     py_.reserve(n);
     pz_.reserve(n);
@@ -43,7 +53,7 @@ void Bodies::reserve(std::size_t n) {
 void Bodies::validate() const {
     if (empty()) throw ValidationError("simulation needs at least one body");
     for (std::size_t i = 0; i < size(); ++i) {
-        check_body(i, mass_[i], position(i), velocity(i));
+        check_body(i, mass_[i], position(i), velocity(i), radius_[i]);
     }
 }
 

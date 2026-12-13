@@ -10,6 +10,7 @@
 #include "io/async_writer.hpp"
 #include "io/binary_snapshot.hpp"
 #include "io/csv_writer.hpp"
+#include "physics/force_model.hpp"
 #include "physics/integrators.hpp"
 
 namespace eh {
@@ -79,7 +80,8 @@ RunResult run_loop(Scenario& s, const RunOptions& options) {
     };
 
     Accelerations acc;
-    compute_accelerations(bodies, gravity, acc);
+    const DirectForce force(gravity);
+    force.compute(bodies, acc);
     I integrator;
 
     result.initial = compute_diagnostics(bodies, gravity);
@@ -87,7 +89,7 @@ RunResult run_loop(Scenario& s, const RunOptions& options) {
     snapshot(0);
 
     for (std::size_t step = 1; step <= s.steps; ++step) {
-        integrator.step(bodies, acc, gravity, s.dt);
+        integrator.step(bodies, acc, force, s.dt);
 
         const Diagnostics d = compute_diagnostics(bodies, gravity);
         const double drift = relative_energy_drift(result.initial.total_energy, d.total_energy);

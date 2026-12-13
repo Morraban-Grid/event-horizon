@@ -1,6 +1,6 @@
 # 002 - Scale, accuracy and collisions (v0.2)
 
-Status: Draft (ready for review)
+Status: Approved (2026-12-13)
 
 Builds on [001 - Core N-body simulation](../001-core-nbody/spec.md).
 
@@ -205,16 +205,12 @@ values recorded here* (lesson from spec 001, A4).
 - A19. New tests pass under ASan, UBSan and TSan; the no-allocation tests (N3)
   cover tree build, traversal, collision detection and both new integrators.
 
-## 7. Decisions needed from the project owner
+## 7. Decisions (approved by the project owner, 2026-12-13)
 
-1. **Monopole only** (recommended) or add quadrupole moments now. Quadrupole
-   gives ~10x lower error at the same theta but complicates the kernel and the
-   determinism story.
-2. **Shared adaptive step** (recommended) or individual block steps. Block
-   steps scale better for clusters with a wide range of time scales, but need
-   a scheduler and make deterministic parallelism much harder.
-3. **Merge-only collisions** (recommended) or also elastic bounce.
-4. **Binary format v2 breaking change** (recommended, reader keeps v1 support).
+1. **Monopole only** in v0.2; quadrupole moments are deferred.
+2. **Shared adaptive step**; individual block steps are out of scope.
+3. **Merge-only collisions**; no elastic bounce.
+4. **Binary format v2** is a breaking change; the reader keeps v1 support.
 
 ## 8. Open questions
 

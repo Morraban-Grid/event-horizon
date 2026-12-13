@@ -5,10 +5,10 @@ Tests accompany every task; they are not listed separately unless they are a
 task of their own.
 
 ## Milestone 1: Foundation (no behaviour change)
-- [ ] T1. `Bodies`: stable `id` and `radius` arrays, validation. (R11, R14)
-- [ ] T2. `ForceModel` and `JerkForceModel` concepts; `DirectForce` wrapping the v0.1 kernel. (R1)
-- [ ] T3. Refactor Leapfrog and Velocity Verlet to take a force model; update driver and all tests. (R1, A18)
-- [ ] T4. Test: the full v0.1 suite passes unchanged in behaviour. (A18)
+- [x] T1. `Bodies`: stable `id` and `radius` arrays, validation. (R11, R14)
+- [x] T2. `ForceModel` and `JerkForceModel` concepts; `DirectForce` wrapping the v0.1 kernel. (R1)
+- [x] T3. Refactor Leapfrog and Velocity Verlet to take a force model; update driver and all tests. (R1, A18)
+- [x] T4. Test: the full v0.1 suite passes unchanged in behaviour. (A18)
 
 ## Milestone 2: Barnes-Hut
 - [ ] T5. Octree node storage (SoA, reusable) and serial build with depth limit. (R2)
