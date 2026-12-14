@@ -1,0 +1,68 @@
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <vector>
+
+#include "core/bodies.hpp"
+#include "view/camera.hpp"
+
+namespace eh::view {
+
+struct SceneOptions {
+    int width = 1280;
+    int height = 720;
+    double min_pixels = 2.0;  ///< smallest sprite radius in pixels (spec 004 R6)
+};
+
+/// Packs 8-bit channels as `r | g << 8 | b << 16 | a << 24`.
+constexpr std::uint32_t pack_rgba(std::uint8_t r, std::uint8_t g, std::uint8_t b, std::uint8_t a = 255) {
+    return static_cast<std::uint32_t>(r) | static_cast<std::uint32_t>(g) << 8 |
+           static_cast<std::uint32_t>(b) << 16 | static_cast<std::uint32_t>(a) << 24;
+}
+
+/// Colour of an ordinary body by mass (spec 004 R6, section 8: a stellar-temperature
+/// palette). `t` in [0, 1] is the position of log(mass) between the lightest and the
+/// heaviest positive mass of the frame; the ramp runs through three stops:
+///   t = 0    (255, 120,  80)  red-orange, light bodies
+///   t = 0.5  (255, 244, 214)  warm white
+///   t = 1    (155, 190, 255)  blue-white, heavy bodies
+std::uint32_t mass_color(double t);
+
+/// What to draw for one frame, as struct-of-arrays so that every renderer reads the same
+/// data (spec 004 plan, decision 2). Sprites are ordered far to near (painter's order),
+/// ties by id. The vectors keep their capacity between frames.
+struct Scene {
+    std::vector<std::uint32_t> body;   ///< index into the frame's bodies
+    std::vector<std::uint32_t> id;
+    std::vector<std::uint8_t> kind;    ///< BodyKind
+    std::vector<double> x, y;          ///< centre in pixels (y down)
+    std::vector<double> depth;         ///< distance along the view axis
+    std::vector<double> radius_px;     ///< drawn radius in pixels, at least min_pixels
+    std::vector<std::uint32_t> color;  ///< packed RGBA; black holes are black
+    int width = 0;
+    int height = 0;
+
+    std::size_t size() const { return id.size(); }
+    void clear();
+
+    /// Scratch for build_scene, kept to avoid allocating every frame.
+    struct Candidate {
+        std::uint32_t body;
+        std::uint32_t id;
+        double x, y, depth, radius_px;
+    };
+    std::vector<Candidate> candidates;
+};
+
+/// Builds the scene: culls bodies behind the camera or fully outside the image, sizes
+/// and colours the sprites and orders them. Pure function of its inputs (spec 004 N2);
+/// reuses `out`'s storage.
+void build_scene(const Bodies& bodies, const Camera& camera, const SceneOptions& options, Scene& out);
+
+/// The body under the pixel `(px, py)`: the sprite whose centre is nearest to it among
+/// those whose disc contains it, ties by smaller id (spec 004 R12). Empty for empty space.
+std::optional<std::uint32_t> pick(const Scene& scene, double px, double py);
+
+}  // namespace eh::view

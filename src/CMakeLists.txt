@@ -58,3 +58,5 @@ if(EH_ENABLE_OPENMP)
 else()
     message(STATUS "Event Horizon: OpenMP disabled by option")
 endif()
+
+add_subdirectory(view)

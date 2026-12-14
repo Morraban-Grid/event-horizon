@@ -29,11 +29,12 @@ add_executable(eh_tests
     test_collisions.cpp
     test_driver.cpp
     test_black_holes.cpp
+    test_view.cpp
     test_pn_input.cpp
     test_post_newtonian.cpp
     test_pn_integrator.cpp
 )
-target_link_libraries(eh_tests PRIVATE eh_core Catch2::Catch2WithMain)
+target_link_libraries(eh_tests PRIVATE eh_core eh_view Catch2::Catch2WithMain)
 target_compile_definitions(eh_tests PRIVATE EH_SCENARIOS_DIR="${PROJECT_SOURCE_DIR}/scenarios"
                                           EH_TEST_DATA_DIR="${PROJECT_SOURCE_DIR}/tests/data")
 
@@ -86,3 +87,8 @@ add_test(NAME cli_diagnostics_interval_override
          COMMAND event-horizon run ${PROJECT_SOURCE_DIR}/scenarios/two-body-circular.toml
                  --diagnostics-interval 50 --out ${CMAKE_CURRENT_BINARY_DIR}/cli_out_diag)
 set_tests_properties(cli_diagnostics_interval_override PROPERTIES PASS_REGULAR_EXPRESSION "max relative energy drift")
+
+# Spec 004 N1/A17: no graphics includes in the core or the viewer library.
+add_test(NAME headless_core_has_no_graphics_dependency
+         COMMAND ${CMAKE_COMMAND} -DSOURCE_DIR=${PROJECT_SOURCE_DIR}/src
+                 -P ${PROJECT_SOURCE_DIR}/tools/check_headless_core.cmake)

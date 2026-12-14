@@ -3,12 +3,12 @@
 Legend: [ ] todo, [x] done. Each task lists the spec items it satisfies.
 
 ## Milestone 1: Scene and camera
-- [ ] T1. `eh_view` library, `EH_BUILD_VIEWER` option (viewer OFF without a network), N1 check. (R19, N1, N7, A17)
-- [ ] T2. `FrameSource` concept and `ReplaySource` over the existing reader; merges and ids. (R1, R3, A1, A2)
-- [ ] T3. Camera: orbit, zoom, pan, perspective and orthographic, follow targets. (R4, A3)
-- [ ] T4. Scene: culling, sprites, mass colour ramp (decide the palette, section 8), kinds. (R6, A6)
-- [ ] T5. Auto-framing and picking. (R5, R12, A4, A5)
-- [ ] T6. `Playback` state machine. (R10, A15)
+- [x] T1. `eh_view` library, `EH_BUILD_VIEWER` option (viewer OFF without a network), N1 check. (R19, N1, N7, A17)
+- [x] T2. `FrameSource` concept and `ReplaySource` over the existing reader; merges and ids. (R1, R3, A1, A2; the trail part of A2 waits for T8)
+- [x] T3. Camera: orbit, zoom, pan, perspective and orthographic, follow targets. (R4, A3)
+- [x] T4. Scene: culling, sprites, mass colour ramp (decide the palette, section 8), kinds. (R6, A6)
+- [x] T5. Auto-framing and picking. (R5, R12, A4, A5)
+- [x] T6. `Playback` state machine. (R10, A15)
 
 ## Milestone 2: Software renderer and screenshots
 - [ ] T7. `Image`, rasteriser for discs with anti-aliasing, additive glow, deterministic. (R15, A7, A8)
