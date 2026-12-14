@@ -202,9 +202,11 @@ Recommendations are marked (R). Each changes the scope materially.
 
 ## 8. Open questions
 
-- The exact form of the 1PN conserved energy and momentum for N bodies must be derived
-  from the EIH Lagrangian in the plan (task T7) and verified numerically before the
-  coefficients are fixed here; A4 depends on it.
+- ~~The exact form of the 1PN conserved energy and momentum for N bodies.~~ Resolved in
+  milestone 2 (T7): `E_1` and `P_1` are derived from the EIH Lagrangian by
+  `tools/derive_1pn.py` and given in `src/physics/post_newtonian.hpp`; the kernel and the
+  derivation agree with Blanchet's two-body formula to 1.7e-15 (ADR 0010). A4 still has to
+  be measured in milestone 3.
 - Whether `speed_of_light` should have a default in "natural" scenarios (for example
   `c = 1e4` for solar-system-like units) or always be explicit. Recommendation:
   always explicit.

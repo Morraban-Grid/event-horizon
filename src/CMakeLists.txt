@@ -22,6 +22,7 @@ add_library(eh_core STATIC
     physics/barnes_hut.cpp
     physics/hermite.cpp
     physics/collisions.cpp
+    physics/post_newtonian.cpp
     spatial/octree.cpp
     io/scenario.cpp
     io/csv_writer.cpp

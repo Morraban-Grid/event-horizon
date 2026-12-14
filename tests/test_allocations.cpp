@@ -17,6 +17,7 @@
 #include "physics/diagnostics.hpp"
 #include "physics/collisions.hpp"
 #include "physics/hermite.hpp"
+#include "physics/post_newtonian.hpp"
 #include "physics/integrators.hpp"
 #include "spatial/octree.hpp"
 #include "random_helpers.hpp"
@@ -197,6 +198,23 @@ TEST_CASE("N3: collision detection, merging and the step limiter reach a steady 
             }
             CHECK(probe.count() == 0);
         }
+    }
+}
+
+TEST_CASE("N3: the 1PN force kernel does not allocate after warm-up", "[allocations][N3][pn]") {
+    for (int threads : {1, 4}) {
+        INFO("threads = " << threads);
+        eh::Bodies bodies = eh::testing::make_cluster(300, 6);
+        eh::GravityParams params;
+        params.softening = 0.05;
+        params.threads = threads;
+        const eh::PostNewtonianForce force(params, 10.0);
+        eh::Accelerations acc;
+        for (int i = 0; i < 3; ++i) force.compute(bodies, acc);  // warm-up sizes the buffers
+
+        AllocationProbe probe;
+        for (int i = 0; i < 20; ++i) force.compute(bodies, acc);
+        CHECK(probe.count() == 0);
     }
 }
 

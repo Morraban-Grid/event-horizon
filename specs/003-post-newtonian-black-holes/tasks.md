@@ -10,11 +10,11 @@ Legend: [ ] todo, [x] done. Each task lists the spec items it satisfies.
 - [x] T5. Test: all v0.1 and v0.2 behaviour unchanged without `speed_of_light`. (N5, A15)
 
 ## Milestone 2: Post-Newtonian force
-- [ ] T6. Derive the EIH terms; record them in the ADR with the reference equations. (R2)
-- [ ] T7. Derive the 1PN energy and momentum from the Lagrangian (script under `tools/`). (R12, A4)
-- [ ] T8. `PostNewtonianForce` kernel, two passes, parallel and deterministic. (R2, R3, R5)
-- [ ] T9. Tests: Newtonian limit, two-body closed form, thread independence. (A1, A2, A5)
-- [ ] T10. No-allocation test for the kernel. (N3, A16)
+- [x] T6. Derive the EIH terms; record them in the ADR with the reference equations. (R2)
+- [x] T7. Derive the 1PN energy and momentum from the Lagrangian (script under `tools/`). (R12, A4)
+- [x] T8. `PostNewtonianForce` kernel, two passes, parallel and deterministic. (R2, R3, R5)
+- [x] T9. Tests: Newtonian limit, two-body closed form, thread independence. (A1, A2, A5)
+- [x] T10. No-allocation test for the kernel. (N3, A16)
 
 ## Milestone 3: Integrator and conservation
 - [ ] T11. `PnVerlet` with implicit velocity update and iteration limit. (R6, A8)
