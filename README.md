@@ -130,6 +130,16 @@ energy drift is computed on `E + lost_energy`. Adaptive runs also shorten the st
 before a close encounter so fast bodies cannot skip through each other; fixed-step
 runs cannot, so pick `dt` small enough.
 
+**Post-Newtonian gravity (1PN).** Add `speed_of_light = c` and `integrator = "pn_verlet"`
+(direct force, fixed step) to use the Einstein-Infeld-Hoffmann equations of motion, which
+add the relativistic corrections of order `1/c²`: orbits precess (a planet's pericentre
+advances `6πGM/(c²a(1−e²))` per orbit, which the test suite checks to 1%). In units with
+`G = 1`, `c` sets how relativistic the system is; the number that matters is
+`GM/(c²r)`, and the model is only trustworthy while it stays small (spec 003 warns below `r = 10 r_s`, that is about 0.05).
+`diagnostics.csv` then has extra columns `pn_energy,pn_px,pn_py,pn_pz`, the conserved 1PN
+energy and momentum, and the reported energy drift is computed on `pn_energy`. See
+[spec 003](specs/003-post-newtonian-black-holes/spec.md) and ADRs 0010 and 0011.
+
 The diagnostics use the exact O(N²) potential, so on large systems set
 `diagnostics_interval` (or `--diagnostics-interval N`); the program warns above
 20,000 bodies.

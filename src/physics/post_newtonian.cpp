@@ -4,6 +4,7 @@
 
 #include "core/error.hpp"
 #include "core/parallel.hpp"
+#include "physics/diagnostics.hpp"
 
 namespace eh {
 
@@ -164,6 +165,20 @@ PostNewtonianTerms compute_post_newtonian_terms(const Bodies& bodies, const Grav
         }
     }
     return t;
+}
+
+Diagnostics compute_post_newtonian_diagnostics(const Bodies& bodies, const GravityParams& params,
+                                               double c) {
+    if (!std::isfinite(c) || c <= 0.0) {
+        throw ValidationError("the speed of light must be finite and positive");
+    }
+    Diagnostics d = compute_diagnostics(bodies, params);
+    const PostNewtonianTerms t = compute_post_newtonian_terms(bodies, params);
+    const double inv_c2 = 1.0 / (c * c);
+    d.post_newtonian = true;
+    d.pn_energy = d.total_energy + t.energy * inv_c2;
+    d.pn_momentum = d.momentum + t.momentum * inv_c2;
+    return d;
 }
 
 }  // namespace eh

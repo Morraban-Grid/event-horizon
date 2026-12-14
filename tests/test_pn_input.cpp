@@ -148,9 +148,3 @@ TEST_CASE("to_toml writes the post-Newtonian keys and reads back", "[scenario][p
     CHECK(back.bodies.radius(0) == s.bodies.radius(0));
     CHECK_FALSE(back.bodies.is_black_hole(1));
 }
-
-TEST_CASE("The driver reports that pn_verlet is not implemented yet", "[scenario][pn]") {
-    // Placeholder until milestone 3 (spec 003 T11); this test is replaced there.
-    eh::Scenario s = eh::parse_scenario(scenario_text(kPnSim, kTwoBodies));
-    CHECK_THROWS_AS(eh::run_simulation(std::move(s), {}), eh::Error);
-}

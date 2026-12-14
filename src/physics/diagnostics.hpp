@@ -13,6 +13,11 @@ struct Diagnostics {
     double total_energy = 0.0;
     Vec3 momentum;          ///< Total linear momentum, sum of m v.
     Vec3 angular_momentum;  ///< Total angular momentum about the origin, sum of m r x v.
+    /// Post-Newtonian runs (spec 003 R12): the conserved 1PN energy and momentum, that is
+    /// the Newtonian ones plus the 1/c^2 terms. Zero when `post_newtonian` is false.
+    bool post_newtonian = false;
+    double pn_energy = 0.0;
+    Vec3 pn_momentum;
 };
 
 /// Computes energies and momenta. The potential energy uses the same Plummer

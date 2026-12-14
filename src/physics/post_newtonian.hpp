@@ -74,4 +74,11 @@ struct PostNewtonianTerms {
 /// O(N^2), serial, deterministic. Uses the same softened separations as the force.
 PostNewtonianTerms compute_post_newtonian_terms(const Bodies& bodies, const GravityParams& params);
 
+/// compute_diagnostics plus the conserved 1PN energy and momentum:
+/// `pn_energy = total_energy + E_1 / c^2`, `pn_momentum = momentum + P_1 / c^2`, and
+/// `post_newtonian = true`. Same cost as compute_diagnostics plus an O(N^2) pass.
+struct Diagnostics;
+Diagnostics compute_post_newtonian_diagnostics(const Bodies& bodies, const GravityParams& params,
+                                               double c);
+
 }  // namespace eh

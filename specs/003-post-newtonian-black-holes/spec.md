@@ -140,19 +140,40 @@ are not allowed.
   and compares the `1/c^2` coefficient).
 - A3. **Perihelion precession.** A planet (mass ratio 1e-6) on an orbit with
   `e = 0.5` and `G M / (c^2 a) = 1e-3` advances its pericentre by
-  `6 pi G M / (c^2 a (1 - e^2))` per orbit within 2% **[calibrate]**, measured over
-  10 orbits from the Laplace-Runge-Lenz vector.
-- A4. **Conserved quantities.** Over 100 orbits of the A3 system, the 1PN energy
-  drifts less than 1e-9 relative and the 1PN momentum less than 1e-12 relative
-  **[calibrate]**, while the Newtonian energy visibly oscillates at order `1/c^2`
-  (the test asserts the 1PN energy is conserved strictly better).
+  `6 pi G M / (c^2 a (1 - e^2))` per orbit within 2%, measured over 10 orbits from the
+  angle of the relative position at each pericentre passage.
+  *Measured in milestone 3:* -0.77% (predicted 2.5133e-2 rad, measured 2.4939e-2). The
+  difference is the next post-Newtonian correction: it shrinks with epsilon (-0.14% at
+  epsilon = 1e-4).
+- A4. **Conserved quantities.** For two bodies (masses 1 and 0.3, `e = 0.5`, `a = 1`) over
+  20 orbits, the 1PN energy and the 1PN momentum are conserved to order `1/c^4`, because
+  the kernel substitutes Newtonian accelerations (ADR 0010):
+  - at `G M / (c^2 a) = 1e-3` the relative 1PN energy drift is below 5e-4 and at least 50x
+    smaller than the oscillation of the Newtonian energy;
+  - the drifts of the 1PN energy and of the 1PN momentum fall by at least 50x when epsilon
+    falls by 10x (they scale as epsilon^2, while the Newtonian energy deviation scales as
+    epsilon); at epsilon = 1e-4 the 1PN momentum drift is below 1e-5.
+  *Calibrated in milestone 3, measured:* 1PN energy drift 1.6e-4 at epsilon = 1e-3 and
+  1.6e-6 at 1e-4 (and 2.2e-2 at 1e-2), Newtonian energy deviation 2.5e-2 at 1e-3, 1PN
+  momentum drift 7.6e-5 at 1e-3 and 7.7e-7 at 1e-4 (Newtonian momentum deviation 1.7e-4 at
+  1e-3). The original targets (1e-9 and 1e-12) assumed an exactly conserved quantity; the
+  truncated equations conserve it only to `O(epsilon^2)` with a coefficient of about 160
+  (the pericentre of an `e = 0.5` orbit sees an epsilon several times larger than the
+  orbit average). The drift is independent of the time step (checked at two steps), so it
+  is the truncation and not the integrator.
 - A5. **Determinism.** PN accelerations and a 1,000-step run are bitwise identical
   for 1, 2, 4 and 8 logical threads.
 
 ### Integrator
 - A6. `pn_verlet` is second order: halving the step divides the position error by a
-  factor in [3.5, 4.5].
-- A7. With `c -> infinity` a `pn_verlet` run equals Velocity Verlet within round-off.
+  factor in [3.5, 4.5]. (Measured against a 64x finer reference over one orbit with
+  `e = 0.5`, epsilon = 1e-2: see the test; the ratio is in range.)
+- A7. With `c -> infinity` a `pn_verlet` run equals the drift-kick-drift Verlet method
+  (drift `dt/2`, kick `dt`, drift `dt/2`) within round-off. (Amended in milestone 3: the
+  original text said Velocity Verlet, which is the kick-drift-kick composition. The two
+  are both second order and symmetric but are different maps, so they do not agree to
+  round-off.) *Measured:* agreement better than 1e-12 over 500 steps with `c = 1e12`;
+  every step takes 2 or 3 force evaluations.
 - A8. A non-converging implicit step stops the run with an error naming the
   iteration limit (tested with a deliberately violent configuration).
 

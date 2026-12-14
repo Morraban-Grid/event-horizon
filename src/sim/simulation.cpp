@@ -18,6 +18,8 @@
 #include "physics/force_model.hpp"
 #include "physics/hermite.hpp"
 #include "physics/integrators.hpp"
+#include "physics/pn_integrator.hpp"
+#include "physics/post_newtonian.hpp"
 
 namespace eh {
 
@@ -26,12 +28,15 @@ namespace {
 /// Writes the diagnostics rows.
 class DiagnosticsFile {
 public:
-    explicit DiagnosticsFile(const std::filesystem::path& path) : out_(path), path_(path) {
+    DiagnosticsFile(const std::filesystem::path& path, bool post_newtonian)
+        : out_(path), path_(path), post_newtonian_(post_newtonian) {
         if (!out_) throw IoError("cannot open for writing: " + path.string());
         out_.imbue(std::locale::classic());
         out_.precision(17);
         out_ << "step,time,kinetic,potential,total,energy_drift,px,py,pz,lx,ly,lz,lost_energy,"
-                "bodies\n";
+                "bodies";
+        if (post_newtonian_) out_ << ",pn_energy,pn_px,pn_py,pn_pz";
+        out_ << '\n';
     }
 
     void write(std::uint64_t step, double time, const Diagnostics& d, double drift,
@@ -40,7 +45,12 @@ public:
              << ',' << d.total_energy << ',' << drift << ',' << d.momentum.x << ','
              << d.momentum.y << ',' << d.momentum.z << ',' << d.angular_momentum.x << ','
              << d.angular_momentum.y << ',' << d.angular_momentum.z << ',' << lost_energy << ','
-             << bodies << '\n';
+             << bodies;
+        if (post_newtonian_) {
+            out_ << ',' << d.pn_energy << ',' << d.pn_momentum.x << ',' << d.pn_momentum.y << ','
+                 << d.pn_momentum.z;
+        }
+        out_ << '\n';
         if (!out_) throw IoError("write failed: " + path_.string());
     }
 
@@ -52,6 +62,7 @@ public:
 private:
     std::ofstream out_;
     std::filesystem::path path_;
+    bool post_newtonian_;
 };
 
 /// Everything the fixed and adaptive loops share: output files, diagnostics
@@ -65,7 +76,8 @@ public:
           gravity_(s.gravity),
           force_(force),
           diagnostics_((std::filesystem::create_directories(options.output_dir),
-                        options.output_dir / "diagnostics.csv")),
+                        options.output_dir / "diagnostics.csv"),
+                       s.speed_of_light.has_value()),
           collisions_(s.force == ForceKind::Direct ? CollisionMethod::Direct : CollisionMethod::Tree,
                       s.gravity) {
         if (bodies_.size() > std::numeric_limits<std::uint32_t>::max()) {
@@ -82,10 +94,19 @@ public:
                 std::make_unique<BinarySnapshotWriter>(options.output_dir / "snapshots.ehs"),
                 count, options.queue_slots);
         }
-        result_.initial = compute_diagnostics(bodies_, gravity_);
+        result_.initial = measure();
     }
 
     RunResult& result() { return result_; }
+
+    /// Diagnostics of the current state; post-Newtonian runs include the 1PN quantities.
+    Diagnostics measure() const {
+        return s_.speed_of_light ? compute_post_newtonian_diagnostics(bodies_, gravity_, *s_.speed_of_light)
+                                 : compute_diagnostics(bodies_, gravity_);
+    }
+    static double energy_of(const Diagnostics& d) {
+        return d.post_newtonian ? d.pn_energy : d.total_energy;
+    }
 
     void snapshot(std::uint64_t step, double time) {
         if (csv_) csv_->write(step, time, bodies_);
@@ -95,9 +116,9 @@ public:
 
     /// Diagnostics row, with the drift computed on E + lost_energy.
     void diagnose(std::uint64_t step, double time) {
-        const Diagnostics d = compute_diagnostics(bodies_, gravity_);
-        const double drift = relative_energy_drift(result_.initial.total_energy,
-                                                   d.total_energy + collisions_.lost_energy());
+        const Diagnostics d = measure();
+        const double drift = relative_energy_drift(energy_of(result_.initial),
+                                                   energy_of(d) + collisions_.lost_energy());
         result_.max_energy_drift = std::max(result_.max_energy_drift, drift);
         diagnostics_.write(step, time, d, drift, collisions_.lost_energy(), bodies_.size());
         last_diagnosed_ = step;
@@ -116,7 +137,7 @@ public:
         if (csv_) csv_->close();
         if (binary_) binary_->close();
         diagnostics_.flush();
-        result_.final_state = compute_diagnostics(bodies_, gravity_);
+        result_.final_state = measure();
         result_.final_bodies = bodies_;
         result_.steps_taken = steps;
         result_.final_time = time;
@@ -208,6 +229,32 @@ RunResult run_hermite_fixed(Scenario& s, const RunOptions& options, const Direct
     return std::move(run.result());
 }
 
+/// Post-Newtonian run with the implicit-velocity integrator (fixed step, direct force).
+RunResult run_post_newtonian(Scenario& s, const RunOptions& options) {
+    const PostNewtonianForce force(s.gravity, *s.speed_of_light);
+    Run<PostNewtonianForce> run(s, options, force);
+    Bodies& bodies = run.bodies();
+    PnVerlet integrator;
+
+    run.diagnose(0, 0.0);
+    run.snapshot(0, 0.0);
+
+    for (std::size_t step = 1; step <= s.steps; ++step) {
+        integrator.step(bodies, force, s.dt);
+        run.resolve_collisions();  // nothing is cached between steps, so merges need no reset
+
+        const double time = static_cast<double>(step) * s.dt;
+        const bool snap = step % s.output_interval == 0 || step == s.steps;
+        if (step % s.diagnostics_interval == 0 || snap) run.diagnose(step, time);
+        if (snap) run.snapshot(step, time);
+        if (options.on_step) options.on_step(step, s.steps);
+        if (options.on_time) options.on_time(time, static_cast<double>(s.steps) * s.dt);
+    }
+
+    run.finish(s.steps, static_cast<double>(s.steps) * s.dt);
+    return std::move(run.result());
+}
+
 /// Adaptive Hermite4 run to `end_time`.
 RunResult run_adaptive(Scenario& s, const RunOptions& options, const DirectForce& force) {
     Run<DirectForce> run(s, options, force);
@@ -275,6 +322,20 @@ RunResult run_simulation(Scenario scenario, const RunOptions& options) {
     scenario.bodies.validate();
     Scenario& s = scenario;
 
+    if (s.integrator == IntegratorKind::PnVerlet) {
+        if (!s.speed_of_light) {
+            throw ValidationError("integrator 'pn_verlet' needs a speed of light");
+        }
+        if (s.force != ForceKind::Direct || s.time_step != TimeStepMode::Fixed) {
+            throw ValidationError("integrator 'pn_verlet' needs force 'direct' and a fixed time step");
+        }
+        return run_post_newtonian(s, options);
+    }
+    if (s.speed_of_light) {
+        throw ValidationError("a speed of light needs integrator 'pn_verlet', not '" +
+                              std::string(to_string(s.integrator)) + "'");
+    }
+
     if (s.integrator == IntegratorKind::Hermite4) {
         // parse_scenario already rejects this; the library API can be called directly.
         if (s.force == ForceKind::BarnesHut) {
@@ -300,7 +361,7 @@ RunResult run_simulation(Scenario scenario, const RunOptions& options) {
         case IntegratorKind::Hermite4:
             break;  // handled above
         case IntegratorKind::PnVerlet:
-            throw Error("integrator 'pn_verlet' is not implemented yet (spec 003, milestone 3)");
+            break;  // handled above
     }
     throw ValidationError("unknown integrator");
 }

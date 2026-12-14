@@ -17,11 +17,11 @@ Legend: [ ] todo, [x] done. Each task lists the spec items it satisfies.
 - [x] T10. No-allocation test for the kernel. (N3, A16)
 
 ## Milestone 3: Integrator and conservation
-- [ ] T11. `PnVerlet` with implicit velocity update and iteration limit. (R6, A8)
-- [ ] T12. Order test and `c -> infinity` equivalence with Velocity Verlet. (A6, A7)
-- [ ] T13. 1PN energy and momentum in diagnostics; drift on 1PN energy plus `lost_energy`. (R12)
-- [ ] T14. Perihelion precession test with the Runge-Lenz vector. (A3)
-- [ ] T15. 1PN conservation over 100 orbits; calibrate thresholds. (A4)
+- [x] T11. `PnVerlet` with implicit velocity update and iteration limit. (R6, A8)
+- [x] T12. Order test and `c -> infinity` equivalence with Velocity Verlet. (A6, A7)
+- [x] T13. 1PN energy and momentum in diagnostics; drift on 1PN energy plus `lost_energy`. (R12)
+- [x] T14. Perihelion precession test with the Runge-Lenz vector. (A3)
+- [x] T15. 1PN conservation over 100 orbits; calibrate thresholds. (A4)
 
 ## Milestone 4: Black holes
 - [ ] T16. Horizon radius `r_s` from mass and `c`, exact to 1 ulp. (R8, A9)

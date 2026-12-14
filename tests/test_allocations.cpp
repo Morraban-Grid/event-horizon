@@ -17,6 +17,7 @@
 #include "physics/diagnostics.hpp"
 #include "physics/collisions.hpp"
 #include "physics/hermite.hpp"
+#include "physics/pn_integrator.hpp"
 #include "physics/post_newtonian.hpp"
 #include "physics/integrators.hpp"
 #include "spatial/octree.hpp"
@@ -214,6 +215,23 @@ TEST_CASE("N3: the 1PN force kernel does not allocate after warm-up", "[allocati
 
         AllocationProbe probe;
         for (int i = 0; i < 20; ++i) force.compute(bodies, acc);
+        CHECK(probe.count() == 0);
+    }
+}
+
+TEST_CASE("N3: pn_verlet steps do not allocate after warm-up", "[allocations][N3][pn]") {
+    for (int threads : {1, 4}) {
+        INFO("threads = " << threads);
+        eh::Bodies bodies = eh::testing::make_cluster(200, 4);
+        eh::GravityParams params;
+        params.softening = 0.1;
+        params.threads = threads;
+        const eh::PostNewtonianForce force(params, 50.0);
+        eh::PnVerlet integrator;
+        for (int i = 0; i < 3; ++i) integrator.step(bodies, force, 1e-3);
+
+        AllocationProbe probe;
+        for (int i = 0; i < 20; ++i) integrator.step(bodies, force, 1e-3);
         CHECK(probe.count() == 0);
     }
 }
