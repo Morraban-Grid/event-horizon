@@ -1,6 +1,6 @@
 # 003 - Post-Newtonian gravity and black holes (v0.3)
 
-Status: Approved (2026-12-13). The recommendations of section 7 were accepted: 1PN only,
+Status: Implemented (v0.3, milestones 1-5). Approved 2026-12-13. The recommendations of section 7 were accepted: 1PN only,
 direct force only, absorbing horizon at `r_s`, new `pn_verlet` integrator.
 
 Builds on [001](../001-core-nbody/spec.md) and [002](../002-scale-and-collisions/spec.md).
@@ -179,12 +179,15 @@ are not allowed.
 
 ### Black holes
 - A9. `r_s = 2 G M / c^2` is exact to 1 ulp, derived from mass and `c` at load time.
-- A10. A body on a radial infall into a black hole is absorbed at `d < r_s + r`; mass
+  *Measured in milestone 4:* within 1 ulp on 20,000 random inputs (error-free products).
+- A10. *(Measured in milestone 4: the merge conserves mass and momentum to round-off, id and
+  radius exact; tested directly and on a 2,500-step radial infall.)* A body on a radial infall into a black hole is absorbed at `d < r_s + r`; mass
   and linear momentum are conserved to 1e-14 relative, the black hole keeps its id,
   and its new radius is `2 G M_total / c^2`.
-- A11. A cluster with a black hole and collisions enabled produces identical
+- A11. *(Verified in milestone 4 on a 41-body cluster with several absorptions; also bitwise
+  identical lost energy.)* A cluster with a black hole and collisions enabled produces identical
   results for 1, 2 and 4 threads, including which bodies are absorbed.
-- A12. `d / r_s` and `v / c` diagnostics are correct for a configuration with
+- A12. *(Milestone 4: the CLI warning is printed once at the end of the run.)* `d / r_s` and `v / c` diagnostics are correct for a configuration with
   known values, and the CLI warns exactly when the thresholds of R11 are crossed.
 
 ### Input, output and quality
@@ -228,6 +231,6 @@ Recommendations are marked (R). Each changes the scope materially.
   `tools/derive_1pn.py` and given in `src/physics/post_newtonian.hpp`; the kernel and the
   derivation agree with Blanchet's two-body formula to 1.7e-15 (ADR 0010). A4 still has to
   be measured in milestone 3.
-- Whether `speed_of_light` should have a default in "natural" scenarios (for example
+- **Resolved in milestone 5 (T24): always explicit, no default (ADR 0012).** Whether `speed_of_light` should have a default in "natural" scenarios (for example
   `c = 1e4` for solar-system-like units) or always be explicit. Recommendation:
   always explicit.

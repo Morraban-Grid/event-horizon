@@ -33,8 +33,8 @@ Legend: [ ] todo, [x] done. Each task lists the spec items it satisfies.
 ## Milestone 5: Scenarios, docs and CI
 - [x] T21. Scenarios `perihelion-precession` and `black-hole-accretion`. (R14)
 - [x] T22. Sanitizer and allocation coverage for the new code. (A16, N2, N3)
-- [ ] T23. README, ADRs 0010 to 0012, spec amendments with measured values. (all)
-- [ ] T24. Decide whether `speed_of_light` gets a default (section 8) and record it. (R1)
+- [x] T23. README, ADRs 0010 to 0012, spec amendments with measured values. (all)
+- [x] T24. Decide whether `speed_of_light` gets a default (section 8) and record it. (R1)
 
 ## Project-wide reminder
 - [ ] FINAL. After v0.4 (renderer), add screenshots of planets, stars and black

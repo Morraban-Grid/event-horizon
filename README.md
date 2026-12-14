@@ -3,7 +3,7 @@
 A headless-first simulator of orbits, planets, stars and black holes, written in
 modern C++20 with concurrent and parallel computing at its core.
 
-> Status: **v0.1 (core N-body)**. The project follows spec-driven development:
+> Status: **v0.3 (1PN gravity and black holes)**. The project follows spec-driven development:
 > every feature starts as a specification under [`specs/`](specs/).
 
 ## Features (v0.1)
@@ -26,7 +26,7 @@ modern C++20 with concurrent and parallel computing at its core.
 |---------|-------|-------|
 | v0.1 | Point bodies, Velocity Verlet/Leapfrog, softened gravity, CSV/binary output, diagnostics | done |
 | v0.2 | Barnes-Hut, Yoshida4 and adaptive Hermite4 integrators, collisions and mergers | done ([spec 002](specs/002-scale-and-collisions/spec.md)) |
-| v0.3 | Post-Newtonian (1PN) gravity, black holes with an absorbing horizon | [spec 003](specs/003-post-newtonian-black-holes/spec.md) in progress |
+| v0.3 | Post-Newtonian (1PN) gravity, black holes with an absorbing horizon | done ([spec 003](specs/003-post-newtonian-black-holes/spec.md)) |
 | v0.4 | Real-time visualization and more scenarios (Solar System, S2 around Sgr A*) | planned |
 
 ## Build
@@ -110,6 +110,8 @@ without `hermite4`, `steps` with `adaptive`, and so on. Shipped scenarios live i
 | `random-cluster` | 200 bodies, direct forces | a few seconds |
 | `plummer-10k` | 10,000-body Plummer sphere, Barnes-Hut, energy drift 6.3e-6 | 7 s |
 | `eccentric-kepler` | e = 0.9 orbit for 20 periods, adaptive Hermite4 (6,809 steps), drift 1.7e-5 | 0.02 s |
+| `perihelion-precession` | 1PN: a planet at e = 0.5 advances its pericentre 0.2513 rad per orbit (c = 10, 10 orbits) | 0.05 s |
+| `black-hole-accretion` | A black hole (r_s = 0.02) and 40 stars; 7 stars are absorbed and the horizon grows. Triggers the 1PN validity warning on purpose | 5 s |
 | `cold-collapse` | 1,000 bodies at rest collapse and merge (993 mergers, 7 bodies left), `E + lost_energy` drift 1.3e-6 | 3.5 s |
 
 Regenerate or vary the cluster scenarios with `generate-cluster` (`--model`
@@ -137,8 +139,21 @@ advances `6πGM/(c²a(1−e²))` per orbit, which the test suite checks to 1%). 
 `G = 1`, `c` sets how relativistic the system is; the number that matters is
 `GM/(c²r)`, and the model is only trustworthy while it stays small (spec 003 warns below `r = 10 r_s`, that is about 0.05).
 `diagnostics.csv` then has extra columns `pn_energy,pn_px,pn_py,pn_pz`, the conserved 1PN
-energy and momentum, and the reported energy drift is computed on `pn_energy`. See
-[spec 003](specs/003-post-newtonian-black-holes/spec.md) and ADRs 0010 and 0011.
+energy and momentum, and the reported energy drift is computed on `pn_energy`, plus
+`d_over_rs` and `v_over_c`, the validity indicators below. `speed_of_light` has no default:
+it is always explicit, because the units are the user's (ADR 0012).
+
+**Black holes.** Mark a body `black_hole = true` (needs `speed_of_light` and a positive
+mass; `radius` must not be given). Its horizon radius is `r_s = 2GM/c²`. With
+`collisions = true`, a body that comes within `r_s + radius` is absorbed: the black hole
+keeps its id, gains the mass, momentum and centre of mass, and its horizon grows linearly
+with the new mass. Two black holes merge the same way. Bodies of radius 0 are never
+absorbed. This is a Newtonian-style accretion model on top of 1PN, **not** exact general
+relativity: no light bending, no frame dragging, no gravitational waves. At the end of
+a run the CLI warns if any body came closer than `10 r_s` to a black hole or moved faster
+than `0.3 c`, where 1PN is no longer trustworthy. See ADR 0012.
+
+See [spec 003](specs/003-post-newtonian-black-holes/spec.md) and ADRs 0010 to 0012.
 
 The diagnostics use the exact O(N²) potential, so on large systems set
 `diagnostics_interval` (or `--diagnostics-interval N`); the program warns above
