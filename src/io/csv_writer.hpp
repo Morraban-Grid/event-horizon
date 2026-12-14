@@ -9,7 +9,9 @@ namespace eh {
 
 /// Writes snapshots as CSV in long format, one row per body per frame:
 ///
-///   step,time,id,mass,x,y,z,vx,vy,vz
+///   step,time,id,mass,x,y,z,vx,vy,vz,kind
+///
+/// `kind` is 0 for an ordinary body and 1 for a black hole.
 ///
 /// `id` is the stable body id (it does not change when other bodies merge away).
 /// Numbers use 17 significant digits so doubles round-trip exactly.

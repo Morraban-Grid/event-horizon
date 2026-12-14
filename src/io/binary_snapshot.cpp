@@ -58,6 +58,8 @@ void BinarySnapshotWriter::write(const SnapshotFrame& frame) {
     put(out_, std::uint32_t{0});
     out_.write(reinterpret_cast<const char*>(b.ids().data()),
                static_cast<std::streamsize>(b.size() * sizeof(std::uint32_t)));
+    out_.write(reinterpret_cast<const char*>(b.kinds().data()),
+               static_cast<std::streamsize>(b.size()));
     put_array(out_, b.masses());
     put_array(out_, b.radii());
     put_array(out_, b.px());
@@ -88,7 +90,7 @@ BinarySnapshotReader::BinarySnapshotReader(const std::filesystem::path& path)
     if (!get(in_, version_) || !get(in_, body_count_) || !get(in_, reserved)) {
         throw IoError("truncated snapshot header: " + path.string());
     }
-    if (version_ != 1 && version_ != 2) {
+    if (version_ < 1 || version_ > 3) {
         throw IoError("unsupported snapshot version " + std::to_string(version_) + ": " +
                       path.string());
     }
@@ -103,7 +105,7 @@ BinarySnapshotReader::BinarySnapshotReader(const std::filesystem::path& path)
 }
 
 bool BinarySnapshotReader::read_next(SnapshotFrame& frame) {
-    return version_ == 1 ? read_v1(frame) : read_v2(frame);
+    return version_ == 1 ? read_v1(frame) : read_v2_or_v3(frame);
 }
 
 bool BinarySnapshotReader::read_v1(SnapshotFrame& frame) {
@@ -141,7 +143,8 @@ bool BinarySnapshotReader::read_v1(SnapshotFrame& frame) {
     return true;
 }
 
-bool BinarySnapshotReader::read_v2(SnapshotFrame& frame) {
+bool BinarySnapshotReader::read_v2_or_v3(SnapshotFrame& frame) {
+    const bool has_kind = version_ >= 3;
     std::uint64_t step = 0;
     in_.read(reinterpret_cast<char*>(&step), sizeof(step));
     if (in_.gcount() == 0) return false;  // clean end of file
@@ -160,7 +163,8 @@ bool BinarySnapshotReader::read_v2(SnapshotFrame& frame) {
     // Never trust n before checking it against what the file can still hold, so a
     // corrupt count cannot trigger a huge allocation.
     const auto here = static_cast<std::uint64_t>(in_.tellg());
-    const std::uint64_t needed = static_cast<std::uint64_t>(n) * (sizeof(std::uint32_t) + 8 * sizeof(double));
+    const std::uint64_t per_body = sizeof(std::uint32_t) + (has_kind ? 1 : 0) + 8 * sizeof(double);
+    const std::uint64_t needed = static_cast<std::uint64_t>(n) * per_body;
     if (here > file_size_ || needed > file_size_ - here) {
         throw IoError("truncated frame: " + path_.string());
     }
@@ -169,6 +173,10 @@ bool BinarySnapshotReader::read_v2(SnapshotFrame& frame) {
     buffer_.resize(static_cast<std::size_t>(n) * 8);
     in_.read(reinterpret_cast<char*>(ids_.data()),
              static_cast<std::streamsize>(ids_.size() * sizeof(std::uint32_t)));
+    if (has_kind) {
+        kinds_.resize(n);
+        in_.read(reinterpret_cast<char*>(kinds_.data()), static_cast<std::streamsize>(n));
+    }
     in_.read(reinterpret_cast<char*>(buffer_.data()),
              static_cast<std::streamsize>(buffer_.size() * sizeof(double)));
     if (!in_) throw IoError("truncated frame: " + path_.string());
@@ -179,7 +187,8 @@ bool BinarySnapshotReader::read_v2(SnapshotFrame& frame) {
     try {
         for (std::size_t i = 0; i < n; ++i) {
             bodies.add_with_id(ids_[i], m[i], {m[2 * n + i], m[3 * n + i], m[4 * n + i]},
-                               {m[5 * n + i], m[6 * n + i], m[7 * n + i]}, m[n + i]);
+                               {m[5 * n + i], m[6 * n + i], m[7 * n + i]}, m[n + i],
+                               has_kind ? static_cast<BodyKind>(kinds_[i]) : BodyKind::Ordinary);
         }
     } catch (const ValidationError& e) {
         throw IoError(std::string("invalid frame: ") + e.what() + ": " + path_.string());

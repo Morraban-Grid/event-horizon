@@ -8,6 +8,10 @@
 
 namespace eh {
 
+/// What a body is. A black hole's collision radius is its Schwarzschild radius
+/// (spec 003); everything else is an ordinary body.
+enum class BodyKind : std::uint8_t { Ordinary = 0, BlackHole = 1 };
+
 /// Collection of point bodies stored as a Structure of Arrays (SoA).
 ///
 /// Each physical component lives in its own contiguous array, which keeps
@@ -21,13 +25,15 @@ public:
     /// Throws ValidationError if the mass or radius is negative, any value is
     /// not finite, or the id space is exhausted. Zero mass is allowed (test
     /// particle).
-    void add(double mass, const Vec3& position, const Vec3& velocity, double radius = 0.0);
+    /// A black hole must have a positive mass.
+    void add(double mass, const Vec3& position, const Vec3& velocity, double radius = 0.0,
+             BodyKind kind = BodyKind::Ordinary);
 
     /// Like add(), but with an explicit id, for restoring saved states. Ids must be
     /// strictly increasing, which keeps them unique; the next automatic id is
     /// one above the largest. Throws ValidationError otherwise.
     void add_with_id(std::uint32_t id, double mass, const Vec3& position, const Vec3& velocity,
-                     double radius = 0.0);
+                     double radius = 0.0, BodyKind kind = BodyKind::Ordinary);
 
     /// Reserves capacity for `n` bodies in every array.
     void reserve(std::size_t n);
@@ -51,6 +57,9 @@ public:
     double radius(std::size_t i) const { return radius_[i]; }
     /// Stable identifier of body `i`; it never changes while the body exists.
     std::uint32_t id(std::size_t i) const { return id_[i]; }
+    BodyKind kind(std::size_t i) const { return static_cast<BodyKind>(kind_[i]); }
+    bool is_black_hole(std::size_t i) const { return kind_[i] == static_cast<std::uint8_t>(BodyKind::BlackHole); }
+    void set_kind(std::size_t i, BodyKind k) { kind_[i] = static_cast<std::uint8_t>(k); }
 
     void set_position(std::size_t i, const Vec3& p) {
         px_[i] = p.x;
@@ -69,6 +78,8 @@ public:
     std::vector<double>& radii() { return radius_; }
     const std::vector<double>& radii() const { return radius_; }
     const std::vector<std::uint32_t>& ids() const { return id_; }
+    /// One byte per body, a BodyKind value.
+    const std::vector<std::uint8_t>& kinds() const { return kind_; }
     std::vector<double>& px() { return px_; }
     std::vector<double>& py() { return py_; }
     std::vector<double>& pz() { return pz_; }
@@ -86,6 +97,7 @@ private:
     std::vector<double> mass_;
     std::vector<double> radius_;
     std::vector<std::uint32_t> id_;
+    std::vector<std::uint8_t> kind_;
     std::uint32_t next_id_ = 0;
     std::vector<double> px_, py_, pz_;
     std::vector<double> vx_, vy_, vz_;

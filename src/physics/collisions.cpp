@@ -260,6 +260,7 @@ double CollisionSystem::merge(Bodies& bodies, std::uint32_t a, std::uint32_t b) 
     bodies.set_position(s, position);
     bodies.set_velocity(s, velocity);
     bodies.radii()[s] = radius;
+    if (bodies.is_black_hole(x)) bodies.set_kind(s, BodyKind::BlackHole);  // radius rule: spec 003 T17
     owner_[x] = s;
     consumed_[x] = 1;
     return before - after;

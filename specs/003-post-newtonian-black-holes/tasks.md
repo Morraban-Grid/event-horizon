@@ -3,11 +3,11 @@
 Legend: [ ] todo, [x] done. Each task lists the spec items it satisfies.
 
 ## Milestone 1: Foundation
-- [ ] T1. `Bodies::kind` array, carried through merges, compaction and validation. (R8, R10)
-- [ ] T2. Scenario keys `speed_of_light` and `black_hole`, with cross-validation and messages. (R1, R4, R7, R8, A14)
-- [ ] T3. Snapshot format v3 (writer), v1 and v2 readers kept, CSV `kind` column. (R13, A13)
-- [ ] T4. `IntegratorKind::PnVerlet` and driver plumbing (placeholder until M3). (R6)
-- [ ] T5. Test: all v0.1 and v0.2 behaviour unchanged without `speed_of_light`. (N5, A15)
+- [x] T1. `Bodies::kind` array, carried through merges, compaction and validation. (R8, R10)
+- [x] T2. Scenario keys `speed_of_light` and `black_hole`, with cross-validation and messages. (R1, R4, R7, R8, A14)
+- [x] T3. Snapshot format v3 (writer), v1 and v2 readers kept, CSV `kind` column. (R13, A13)
+- [x] T4. `IntegratorKind::PnVerlet` and driver plumbing (the scenario parses; the driver reports "not implemented" until T11). (R6)
+- [x] T5. Test: all v0.1 and v0.2 behaviour unchanged without `speed_of_light`. (N5, A15)
 
 ## Milestone 2: Post-Newtonian force
 - [ ] T6. Derive the EIH terms; record them in the ADR with the reference equations. (R2)

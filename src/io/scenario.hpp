@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <filesystem>
+#include <optional>
 #include <string>
 #include <string_view>
 
@@ -11,9 +12,10 @@
 namespace eh {
 
 /// Integrator choices selectable from a scenario file.
-enum class IntegratorKind { Leapfrog, VelocityVerlet, Yoshida4, Hermite4 };
+enum class IntegratorKind { Leapfrog, VelocityVerlet, Yoshida4, Hermite4, PnVerlet };
 
-/// Name used in scenario files: "leapfrog", "velocity_verlet", "yoshida4" or "hermite4".
+/// Name used in scenario files: "leapfrog", "velocity_verlet", "yoshida4", "hermite4"
+/// or "pn_verlet".
 std::string_view to_string(IntegratorKind kind);
 
 /// Force model choices: all pairs, or the Barnes-Hut octree approximation.
@@ -48,6 +50,8 @@ struct Scenario {
     std::size_t diagnostics_interval = 1;  ///< Compute diagnostics every this many steps.
     bool collisions = false;  ///< Merge bodies whose radii overlap.
     GravityParams gravity;    ///< G, softening and thread count.
+    /// Speed of light for post-Newtonian gravity (spec 003); empty means Newtonian.
+    std::optional<double> speed_of_light;
 };
 
 /// Parses a scenario from TOML text. `source` is only used in error messages.
@@ -57,7 +61,7 @@ struct Scenario {
 ///   name = "two-body"                 # optional
 ///
 ///   [simulation]
-///   integrator = "velocity_verlet"    # "leapfrog", "velocity_verlet", "yoshida4" or "hermite4"; required
+///   integrator = "velocity_verlet"    # "leapfrog", "velocity_verlet", "yoshida4", "hermite4" or "pn_verlet"; required
 ///   force = "direct"                  # optional: "direct" (default) or "barnes_hut"
 ///   theta = 0.5                       # optional, in (0, 2]; barnes_hut only
 ///   time_step = "fixed"               # optional: "fixed" (default) or "adaptive"
@@ -69,6 +73,8 @@ struct Scenario {
 ///   output_time_interval = 1.0        # adaptive: optional, > 0, default end_time
 ///   diagnostics_interval = 1          # optional, default 1, > 0 (steps)
 ///   collisions = false                # optional: merge overlapping bodies
+///   speed_of_light = 100.0            # optional, > 0: 1PN gravity; needs integrator = "pn_verlet"
+///                                     # and force = "direct" (and pn_verlet needs this key)
 ///   softening = 0.0                   # optional, default 0, >= 0
 ///   G = 1.0                           # optional, default 1, > 0
 ///   threads = 0                       # optional, default 0 (= OpenMP default)
@@ -78,6 +84,8 @@ struct Scenario {
 ///   position = [0.0, 0.0, 0.0]
 ///   velocity = [0.0, 0.0, 0.0]        # optional, default at rest
 ///   radius = 0.0                      # optional, >= 0; 0 = point mass, never collides
+///   black_hole = false                # optional; true needs speed_of_light and a positive
+///                                     # mass, and sets radius = 2 G mass / c^2 (do not give radius)
 ///
 /// Unknown keys are rejected so typos do not pass silently, and so are
 /// incompatible combinations: `hermite4` with `barnes_hut` (Barnes-Hut provides

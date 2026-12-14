@@ -33,6 +33,7 @@ void require_same(const SnapshotFrame& a, const SnapshotFrame& b) {
     REQUIRE(a.bodies.size() == b.bodies.size());
     for (std::size_t i = 0; i < a.bodies.size(); ++i) {
         CHECK(a.bodies.id(i) == b.bodies.id(i));
+        CHECK(a.bodies.kind(i) == b.bodies.kind(i));
         CHECK(same_bits(a.bodies.radius(i), b.bodies.radius(i)));
         CHECK(same_bits(a.bodies.mass(i), b.bodies.mass(i)));
         CHECK(same_bits(a.bodies.px()[i], b.bodies.px()[i]));
@@ -64,7 +65,7 @@ TEST_CASE("CSV writer produces a header and one row per body per frame", "[csv]"
     }
     const auto lines = read_lines(path);
     REQUIRE(lines.size() == 1 + 3 + 3);
-    CHECK(lines[0] == "step,time,id,mass,x,y,z,vx,vy,vz");
+    CHECK(lines[0] == "step,time,id,mass,x,y,z,vx,vy,vz,kind");
     CHECK(lines[1].rfind("0,", 0) == 0);
     CHECK(lines[4].rfind("10,", 0) == 0);
 }
@@ -89,7 +90,8 @@ TEST_CASE("CSV values round-trip exactly", "[csv]") {
         std::getline(row, field, ',');  // id
         CHECK(std::stoul(field) == i);
         while (std::getline(row, field, ',')) v.push_back(std::stod(field));
-        REQUIRE(v.size() == 7);
+        REQUIRE(v.size() == 8);  // mass, x, y, z, vx, vy, vz, kind
+        CHECK(v[7] == 0.0);
         CHECK(same_bits(v[0], frame.bodies.mass(i)));
         CHECK(same_bits(v[1], frame.bodies.px()[i]));
         CHECK(same_bits(v[6], frame.bodies.vz()[i]));
@@ -116,7 +118,7 @@ TEST_CASE("A7: binary snapshots round-trip bit for bit", "[binary][A7]") {
     }
 
     eh::BinarySnapshotReader r(path);
-    CHECK(r.version() == 2);
+    CHECK(r.version() == 3);
     SnapshotFrame got;
     REQUIRE(r.read_next(got));
     require_same(got, f0);
@@ -145,7 +147,7 @@ TEST_CASE("Binary format has the documented size", "[binary]") {
         w.write(make_frame(1, 10, 1));
     }
     const std::size_t header = 20;
-    const std::size_t frame = 8 + 8 + 4 + 4 + 10 * 4 + 8 * 10 * 8;
+    const std::size_t frame = 8 + 8 + 4 + 4 + 10 * 4 + 10 * 1 + 8 * 10 * 8;
     CHECK(std::filesystem::file_size(path) == header + 2 * frame);
 }
 
@@ -264,6 +266,46 @@ TEST_CASE("A17: a v1 file written by v0.1 still reads", "[binary][A17]") {
     CHECK(f.step == 10);
     CHECK(f.time == 0.1);
     CHECK(f.bodies.px()[0] == 0.0625);
+    CHECK_FALSE(r.read_next(f));
+}
+
+TEST_CASE("A13: v3 round-trips the body kind", "[binary][A13]") {
+    eh::testing::TempDir dir;
+    const auto path = dir.file("kinds.ehs");
+    SnapshotFrame f = make_frame(4, 6, 8);
+    f.bodies.set_kind(0, eh::BodyKind::BlackHole);
+    f.bodies.set_kind(3, eh::BodyKind::BlackHole);
+    { eh::BinarySnapshotWriter w(path); w.write(f); }
+    eh::BinarySnapshotReader r(path);
+    SnapshotFrame got;
+    REQUIRE(r.read_next(got));
+    require_same(got, f);
+    CHECK(got.bodies.is_black_hole(0));
+    CHECK_FALSE(got.bodies.is_black_hole(1));
+    CHECK(got.bodies.is_black_hole(3));
+}
+
+TEST_CASE("A13: a v2 file written by v0.2 still reads", "[binary][A13]") {
+    eh::BinarySnapshotReader r(std::filesystem::path(EH_TEST_DATA_DIR) / "v2_snapshot.ehs");
+    CHECK(r.version() == 2);
+    SnapshotFrame f;
+    REQUIRE(r.read_next(f));
+    REQUIRE(f.bodies.size() == 3);
+    CHECK(f.step == 0);
+    CHECK(f.bodies.id(2) == 2);
+    CHECK(f.bodies.mass(0) == 3.0);
+    CHECK(f.bodies.radius(0) == 0.25);
+    CHECK(f.bodies.px()[2] == -2.0);
+    CHECK(f.bodies.vz()[2] == -0.5);
+    for (std::size_t i = 0; i < 3; ++i) CHECK(f.bodies.kind(i) == eh::BodyKind::Ordinary);
+
+    REQUIRE(r.read_next(f));  // body 1 is gone: n changes and ids have a gap
+    CHECK(f.step == 7);
+    REQUIRE(f.bodies.size() == 2);
+    CHECK(f.bodies.id(0) == 0);
+    CHECK(f.bodies.id(1) == 2);
+    CHECK(f.bodies.mass(0) == 4.0);
+    CHECK(f.bodies.radius(0) == 0.3125);
     CHECK_FALSE(r.read_next(f));
 }
 

@@ -299,6 +299,8 @@ RunResult run_simulation(Scenario scenario, const RunOptions& options) {
             return dispatch_force<Yoshida4>(s, options);
         case IntegratorKind::Hermite4:
             break;  // handled above
+        case IntegratorKind::PnVerlet:
+            throw Error("integrator 'pn_verlet' is not implemented yet (spec 003, milestone 3)");
     }
     throw ValidationError("unknown integrator");
 }

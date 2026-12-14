@@ -1,6 +1,7 @@
 # 003 - Post-Newtonian gravity and black holes (v0.3)
 
-Status: Draft, waiting for the project owner's approval of section 7.
+Status: Approved (2026-12-13). The recommendations of section 7 were accepted: 1PN only,
+direct force only, absorbing horizon at `r_s`, new `pn_verlet` integrator.
 
 Builds on [001](../001-core-nbody/spec.md) and [002](../002-scale-and-collisions/spec.md).
 

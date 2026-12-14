@@ -13,11 +13,17 @@ namespace eh {
 ///
 /// Header (20 bytes, both versions):
 ///   char[8]  magic    "EHSNAP\0\0"
-///   uint32   version  1 or 2
-///   uint32   bodies   version 1: N, the body count of every frame; version 2: 0
+///   uint32   version  1, 2 or 3
+///   uint32   bodies   version 1: N, the body count of every frame; later versions: 0
 ///   uint32   reserved 0
 ///
-/// Version 2 (written by this code), then any number of frames, each:
+/// Version 3 (written by this code) is version 2 plus one byte per body for its
+/// kind (0 ordinary, 1 black hole), stored right after the ids:
+///   uint32   id[n]
+///   uint8    kind[n]
+/// A v2 frame has no kind array and is read as all ordinary bodies.
+///
+/// Version 2, then any number of frames, each:
 ///   uint64   step
 ///   float64  time
 ///   uint32   n        bodies in this frame (at least 1; it may change between
@@ -32,9 +38,9 @@ namespace eh {
 ///   float64  time
 ///   float64  mass[N], x[N], y[N], z[N], vx[N], vy[N], vz[N]
 /// Reading a v1 frame gives ids 0..N-1 and radius 0.
-inline constexpr std::uint32_t kBinarySnapshotVersion = 2;
+inline constexpr std::uint32_t kBinarySnapshotVersion = 3;
 
-/// Writes frames in the version 2 format.
+/// Writes frames in the version 3 format.
 class BinarySnapshotWriter : public SnapshotSink {
 public:
     /// Creates (or truncates) the file and writes the header.
@@ -50,7 +56,7 @@ private:
     std::filesystem::path path_;
 };
 
-/// Reads frames from version 1 and version 2 files.
+/// Reads frames from version 1, 2 and 3 files.
 class BinarySnapshotReader {
 public:
     /// Opens the file and validates the header.
@@ -58,7 +64,7 @@ public:
     /// version 1 header with an empty body count.
     explicit BinarySnapshotReader(const std::filesystem::path& path);
 
-    /// 1 or 2.
+    /// 1, 2 or 3.
     std::uint32_t version() const { return version_; }
 
     /// Version 1: the body count of every frame. Version 2: 0 (it varies per frame).
@@ -71,7 +77,7 @@ public:
 
 private:
     bool read_v1(SnapshotFrame& frame);
-    bool read_v2(SnapshotFrame& frame);
+    bool read_v2_or_v3(SnapshotFrame& frame);
 
     std::ifstream in_;
     std::filesystem::path path_;
@@ -80,6 +86,7 @@ private:
     std::uint64_t file_size_ = 0;
     std::vector<double> buffer_;
     std::vector<std::uint32_t> ids_;
+    std::vector<std::uint8_t> kinds_;
 };
 
 }  // namespace eh

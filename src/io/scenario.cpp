@@ -22,6 +22,8 @@ std::string_view to_string(IntegratorKind kind) {
             return "yoshida4";
         case IntegratorKind::Hermite4:
             return "hermite4";
+        case IntegratorKind::PnVerlet:
+            return "pn_verlet";
     }
     return "unknown";
 }
@@ -172,7 +174,8 @@ Scenario parse_scenario(std::string_view toml_text, const std::string& source) {
     r.reject_unknown_keys(*sim, "simulation",
                           {"integrator", "force", "theta", "time_step", "dt", "steps",
                            "output_interval", "eta", "end_time", "output_time_interval",
-                           "diagnostics_interval", "collisions", "softening", "G", "threads"});
+                           "diagnostics_interval", "collisions", "softening", "G", "threads",
+                           "speed_of_light"});
 
     if (!sim->contains("integrator")) r.fail("simulation", "missing required key 'integrator'");
     s.integrator = r.choice<IntegratorKind>(
@@ -180,7 +183,8 @@ Scenario parse_scenario(std::string_view toml_text, const std::string& source) {
         {{"leapfrog", IntegratorKind::Leapfrog},
          {"velocity_verlet", IntegratorKind::VelocityVerlet},
          {"yoshida4", IntegratorKind::Yoshida4},
-         {"hermite4", IntegratorKind::Hermite4}});
+         {"hermite4", IntegratorKind::Hermite4},
+         {"pn_verlet", IntegratorKind::PnVerlet}});
     s.force = r.choice<ForceKind>(*sim, "simulation", "force", ForceKind::Direct,
                                   {{"direct", ForceKind::Direct},
                                    {"barnes_hut", ForceKind::BarnesHut}});
@@ -198,6 +202,27 @@ Scenario parse_scenario(std::string_view toml_text, const std::string& source) {
     if (s.time_step == TimeStepMode::Adaptive && s.integrator != IntegratorKind::Hermite4) {
         r.fail("simulation.time_step", "'adaptive' requires integrator = 'hermite4'");
     }
+    // Post-Newtonian gravity (spec 003 R1, R4, R6, R7).
+    if (r.has(*sim, "speed_of_light")) {
+        const double zero_c = 0.0;
+        const double c = r.number(*sim, "simulation", "speed_of_light", &zero_c);
+        if (!(c > 0.0)) r.fail("simulation.speed_of_light", "must be positive");
+        s.speed_of_light = c;
+        if (s.integrator != IntegratorKind::PnVerlet) {
+            r.fail("simulation.speed_of_light",
+                   "post-Newtonian gravity needs integrator = 'pn_verlet' (its force depends on the "
+                   "velocities, which '" + std::string(to_string(s.integrator)) +
+                       "' does not support)");
+        }
+        if (s.force != ForceKind::Direct) {
+            r.fail("simulation.speed_of_light",
+                   "post-Newtonian gravity needs force = 'direct', not '" +
+                       std::string(to_string(s.force)) + "'");
+        }
+    } else if (s.integrator == IntegratorKind::PnVerlet) {
+        r.fail("simulation.integrator", "'pn_verlet' needs the key 'speed_of_light'");
+    }
+
     const bool adaptive = s.time_step == TimeStepMode::Adaptive;
     auto only_in = [&](std::string_view key, bool allowed, const char* mode) {
         if (r.has(*sim, key) && !allowed) {
@@ -274,14 +299,26 @@ Scenario parse_scenario(std::string_view toml_text, const std::string& source) {
     for (const toml::node& node : *bodies) {
         const toml::table& body = *node.as_table();
         const std::string where = "body[" + std::to_string(index) + "]";
-        r.reject_unknown_keys(body, where, {"mass", "position", "velocity", "radius"});
+        r.reject_unknown_keys(body, where, {"mass", "position", "velocity", "radius", "black_hole"});
 
         const double mass = r.number(body, where, "mass", nullptr);
         const Vec3 position = r.vec3(body, where, "position", nullptr);
         const Vec3 velocity = r.vec3(body, where, "velocity", &at_rest);
-        const double radius = r.number(body, where, "radius", &zero);
+        double radius = r.number(body, where, "radius", &zero);
+        const bool black_hole = r.boolean(body, where, "black_hole", false);
+        if (black_hole) {
+            if (!s.speed_of_light) {
+                r.fail(where + ".black_hole", "needs simulation.speed_of_light (the horizon radius is 2 G M / c^2)");
+            }
+            if (r.has(body, "radius")) {
+                r.fail(where + ".radius", "must not be given for a black hole: it is 2 G M / c^2");
+            }
+            if (!(mass > 0.0)) r.fail(where + ".mass", "must be positive for a black hole");
+            radius = 2.0 * s.gravity.G * mass / (*s.speed_of_light * *s.speed_of_light);
+        }
         try {
-            s.bodies.add(mass, position, velocity, radius);
+            s.bodies.add(mass, position, velocity, radius,
+                         black_hole ? BodyKind::BlackHole : BodyKind::Ordinary);
         } catch (const ValidationError& e) {
             r.fail(where, e.what());
         }

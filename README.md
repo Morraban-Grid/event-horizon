@@ -26,7 +26,7 @@ modern C++20 with concurrent and parallel computing at its core.
 |---------|-------|-------|
 | v0.1 | Point bodies, Velocity Verlet/Leapfrog, softened gravity, CSV/binary output, diagnostics | done |
 | v0.2 | Barnes-Hut, Yoshida4 and adaptive Hermite4 integrators, collisions and mergers | done ([spec 002](specs/002-scale-and-collisions/spec.md)) |
-| v0.3 | Post-Newtonian black holes, Schwarzschild radius, event horizon, accretion | planned |
+| v0.3 | Post-Newtonian (1PN) gravity, black holes with an absorbing horizon | [spec 003](specs/003-post-newtonian-black-holes/spec.md) in progress |
 | v0.4 | Real-time visualization and more scenarios (Solar System, S2 around Sgr A*) | planned |
 
 ## Build
@@ -139,8 +139,8 @@ The diagnostics use the exact O(N²) potential, so on large systems set
 | File | Content |
 |------|---------|
 | `diagnostics.csv` | A row every `diagnostics_interval` steps (and at every snapshot): kinetic, potential and total energy, relative energy drift of `E + lost_energy`, linear and angular momentum, `lost_energy`, body count |
-| `snapshots.csv` | Long format, one row per body per snapshot: `step,time,id,mass,x,y,z,vx,vy,vz` (`id` is the stable body id) |
-| `snapshots.ehs` | Same frames in a compact little-endian binary format, version 2: each frame has its own body count, the ids and the radii, because merges change N (layout in [`src/io/binary_snapshot.hpp`](src/io/binary_snapshot.hpp)); version 1 files from v0.1 are still read |
+| `snapshots.csv` | Long format, one row per body per snapshot: `step,time,id,mass,x,y,z,vx,vy,vz,kind` (`id` is the stable body id; `kind` is 0 for an ordinary body, 1 for a black hole) |
+| `snapshots.ehs` | Same frames in a compact little-endian binary format, version 3: each frame has its own body count, the ids, the kinds and the radii, because merges change N (layout in [`src/io/binary_snapshot.hpp`](src/io/binary_snapshot.hpp)); version 1 and 2 files from v0.1 and v0.2 are still read |
 
 ## Performance
 

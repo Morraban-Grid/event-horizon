@@ -182,6 +182,7 @@ std::string to_toml(const Scenario& s) {
         out << "steps = " << s.steps << "\n"
             << "output_interval = " << s.output_interval << "\n";
     }
+    if (s.speed_of_light) out << "speed_of_light = " << *s.speed_of_light << "\n";
     out << "diagnostics_interval = " << s.diagnostics_interval << "\n"
         << "collisions = " << (s.collisions ? "true" : "false") << "\n"
         << "softening = " << s.gravity.softening << "\n"
@@ -193,7 +194,11 @@ std::string to_toml(const Scenario& s) {
         vec(s.bodies.position(i));
         out << "\nvelocity = ";
         vec(s.bodies.velocity(i));
-        if (s.bodies.radius(i) > 0.0) out << "\nradius = " << s.bodies.radius(i);
+        if (s.bodies.is_black_hole(i)) {
+            out << "\nblack_hole = true";  // the radius is derived from the mass
+        } else if (s.bodies.radius(i) > 0.0) {
+            out << "\nradius = " << s.bodies.radius(i);
+        }
         out << '\n';
     }
     return out.str();

@@ -28,6 +28,7 @@ add_executable(eh_tests
     test_hermite.cpp
     test_collisions.cpp
     test_driver.cpp
+    test_pn_input.cpp
 )
 target_link_libraries(eh_tests PRIVATE eh_core Catch2::Catch2WithMain)
 target_compile_definitions(eh_tests PRIVATE EH_SCENARIOS_DIR="${PROJECT_SOURCE_DIR}/scenarios"
