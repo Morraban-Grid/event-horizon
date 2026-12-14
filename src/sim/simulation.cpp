@@ -35,7 +35,7 @@ public:
         out_.precision(17);
         out_ << "step,time,kinetic,potential,total,energy_drift,px,py,pz,lx,ly,lz,lost_energy,"
                 "bodies";
-        if (post_newtonian_) out_ << ",pn_energy,pn_px,pn_py,pn_pz";
+        if (post_newtonian_) out_ << ",pn_energy,pn_px,pn_py,pn_pz,d_over_rs,v_over_c";
         out_ << '\n';
     }
 
@@ -48,7 +48,7 @@ public:
              << bodies;
         if (post_newtonian_) {
             out_ << ',' << d.pn_energy << ',' << d.pn_momentum.x << ',' << d.pn_momentum.y << ','
-                 << d.pn_momentum.z;
+                 << d.pn_momentum.z << ',' << d.min_d_over_rs << ',' << d.max_v_over_c;
         }
         out_ << '\n';
         if (!out_) throw IoError("write failed: " + path_.string());
@@ -64,6 +64,26 @@ private:
     std::filesystem::path path_;
     bool post_newtonian_;
 };
+
+}  // namespace
+
+std::string post_newtonian_validity_warning(const RunResult& r) {
+    std::string out;
+    if (r.min_d_over_rs < kMinDistanceOverHorizon) {
+        out += "a body came within " + std::to_string(r.min_d_over_rs) +
+               " horizon radii of a black hole (1PN needs d / r_s >= " +
+               std::to_string(static_cast<int>(kMinDistanceOverHorizon)) + ")";
+    }
+    if (r.max_v_over_c > kMaxSpeedOverC) {
+        if (!out.empty()) out += "; ";
+        out += "a body reached v / c = " + std::to_string(r.max_v_over_c) + " (1PN needs v / c <= " +
+               std::to_string(kMaxSpeedOverC).substr(0, 3) + ")";
+    }
+    if (!out.empty()) out += "; the post-Newtonian results are not trustworthy";
+    return out;
+}
+
+namespace {
 
 /// Everything the fixed and adaptive loops share: output files, diagnostics
 /// bookkeeping and the collision stage.
@@ -95,6 +115,7 @@ public:
                 count, options.queue_slots);
         }
         result_.initial = measure();
+        track_validity(result_.initial);
     }
 
     RunResult& result() { return result_; }
@@ -120,8 +141,15 @@ public:
         const double drift = relative_energy_drift(energy_of(result_.initial),
                                                    energy_of(d) + collisions_.lost_energy());
         result_.max_energy_drift = std::max(result_.max_energy_drift, drift);
+        track_validity(d);
         diagnostics_.write(step, time, d, drift, collisions_.lost_energy(), bodies_.size());
         last_diagnosed_ = step;
+    }
+
+    void track_validity(const Diagnostics& d) {
+        if (!d.post_newtonian) return;
+        result_.min_d_over_rs = std::min(result_.min_d_over_rs, d.min_d_over_rs);
+        result_.max_v_over_c = std::max(result_.max_v_over_c, d.max_v_over_c);
     }
 
     bool diagnosed(std::uint64_t step) const { return last_diagnosed_ && *last_diagnosed_ == step; }

@@ -1,6 +1,8 @@
 #include "physics/post_newtonian.hpp"
 
+#include <algorithm>
 #include <cmath>
+#include <limits>
 
 #include "core/error.hpp"
 #include "core/parallel.hpp"
@@ -178,6 +180,22 @@ Diagnostics compute_post_newtonian_diagnostics(const Bodies& bodies, const Gravi
     d.post_newtonian = true;
     d.pn_energy = d.total_energy + t.energy * inv_c2;
     d.pn_momentum = d.momentum + t.momentum * inv_c2;
+
+    // Validity of the expansion: O(N * B) for B black holes, exact min and max.
+    const std::size_t n = bodies.size();
+    double max_v2 = 0.0;
+    for (std::size_t i = 0; i < n; ++i) max_v2 = std::max(max_v2, norm2(bodies.velocity(i)));
+    d.max_v_over_c = std::sqrt(max_v2) / c;
+    double min_d2_ratio = std::numeric_limits<double>::infinity();  // (d / r_s)^2
+    for (std::size_t h = 0; h < n; ++h) {
+        if (!bodies.is_black_hole(h) || !(bodies.radius(h) > 0.0)) continue;
+        const double rs2 = bodies.radius(h) * bodies.radius(h);
+        for (std::size_t i = 0; i < n; ++i) {
+            if (i == h) continue;
+            min_d2_ratio = std::min(min_d2_ratio, norm2(bodies.position(i) - bodies.position(h)) / rs2);
+        }
+    }
+    d.min_d_over_rs = std::sqrt(min_d2_ratio);
     return d;
 }
 

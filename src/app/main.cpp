@@ -76,6 +76,9 @@ int run_command(const RunArgs& args) {
     const eh::RunResult result = eh::run_simulation(std::move(scenario), options);
     const std::chrono::duration<double> elapsed = std::chrono::steady_clock::now() - start;
 
+    const std::string validity = eh::post_newtonian_validity_warning(result);
+    if (!validity.empty()) std::cerr << "warning: " << validity << '\n';
+
     std::cout.precision(6);
     std::cout << "done in " << elapsed.count() << " s\n"
               << "steps:      " << result.steps_taken << '\n'

@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <filesystem>
+#include <limits>
 #include <functional>
 #include <string>
 
@@ -38,7 +39,16 @@ struct RunResult {
     double final_time = 0.0;
     std::size_t merges = 0;         ///< Collisions resolved (each removes one body).
     double lost_energy = 0.0;       ///< Energy removed by merges, see CollisionSystem.
+    /// Post-Newtonian runs (spec 003 R11): the smallest black-hole distance in horizon
+    /// radii and the largest speed in units of c over all diagnostics rows.
+    double min_d_over_rs = std::numeric_limits<double>::infinity();
+    double max_v_over_c = 0.0;
 };
+
+/// A warning for the user when a post-Newtonian run left the range where 1PN is
+/// trustworthy (spec 003 R11): `d / r_s` below kMinDistanceOverHorizon or `v / c` above
+/// kMaxSpeedOverC. Returns an empty string otherwise (also for runs without c).
+std::string post_newtonian_validity_warning(const RunResult& result);
 
 /// Above this many bodies, computing diagnostics every step costs more than the
 /// Barnes-Hut force itself (the potential energy is an exact O(N^2) sum).

@@ -1,5 +1,7 @@
 #pragma once
 
+#include <limits>
+
 #include "core/bodies.hpp"
 #include "core/vec3.hpp"
 #include "physics/gravity.hpp"
@@ -18,7 +20,17 @@ struct Diagnostics {
     bool post_newtonian = false;
     double pn_energy = 0.0;
     Vec3 pn_momentum;
+    /// Validity of 1PN (spec 003 R11), post-Newtonian runs only: the smallest distance
+    /// between a black hole and any other body in units of the black hole's horizon
+    /// radius (+infinity without a black hole or a partner), and the largest speed in
+    /// units of c.
+    double min_d_over_rs = std::numeric_limits<double>::infinity();
+    double max_v_over_c = 0.0;
 };
+
+/// Thresholds below and above which 1PN is not trustworthy (spec 003 R11).
+inline constexpr double kMinDistanceOverHorizon = 10.0;
+inline constexpr double kMaxSpeedOverC = 0.3;
 
 /// Computes energies and momenta. The potential energy uses the same Plummer
 /// softening as the force, so it is consistent with compute_accelerations:

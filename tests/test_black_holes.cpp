@@ -9,6 +9,7 @@
 #include "core/error.hpp"
 #include "io/scenario.hpp"
 #include "physics/collisions.hpp"
+#include "physics/diagnostics.hpp"
 #include "physics/post_newtonian.hpp"
 #include "sim/simulation.hpp"
 #include "temp_dir.hpp"
@@ -143,4 +144,91 @@ radius = 0.05
     CHECK(r.final_bodies.is_black_hole(0));
     CHECK(r.final_bodies.mass(0) == 101.0);
     CHECK(r.final_bodies.radius(0) == eh::horizon_radius(1.0, 101.0, 100.0));
+}
+
+TEST_CASE("A12: d / r_s and v / c diagnostics and the validity warning", "[black_hole][A12]") {
+    const double c = 100.0;
+    const eh::GravityParams g = gravity();
+    eh::Bodies b;
+    const double rs = eh::horizon_radius(1.0, 50.0, c);  // 0.01
+    b.add(50.0, {0, 0, 0}, {0, 0, 0}, rs, BodyKind::BlackHole);
+    b.add(1.0, {0.5, 0, 0}, {0, 20, 0}, 0.0);  // d / r_s = 50, v / c = 0.2
+    b.add(1.0, {0, 0.25, 0}, {0, 0, 10}, 0.0);  // d / r_s = 25, v / c = 0.1
+    const eh::Diagnostics d = eh::compute_post_newtonian_diagnostics(b, g, c);
+    CHECK(d.min_d_over_rs == Catch::Approx(25.0).epsilon(1e-14));
+    CHECK(d.max_v_over_c == Catch::Approx(0.2).epsilon(1e-14));
+
+    eh::Bodies none;  // no black hole: the ratio is infinite
+    none.add(1.0, {0, 0, 0}, {30, 0, 0});
+    none.add(1.0, {1, 0, 0}, {0, 0, 0});
+    const eh::Diagnostics n = eh::compute_post_newtonian_diagnostics(none, g, c);
+    CHECK(std::isinf(n.min_d_over_rs));
+    CHECK(n.max_v_over_c == Catch::Approx(0.3).epsilon(1e-14));
+
+    eh::RunResult r;
+    CHECK(eh::post_newtonian_validity_warning(r).empty());
+    r.min_d_over_rs = 10.0;  // at the threshold: no warning
+    r.max_v_over_c = 0.3;
+    CHECK(eh::post_newtonian_validity_warning(r).empty());
+    r.min_d_over_rs = 9.99;
+    CHECK(eh::post_newtonian_validity_warning(r).find("horizon radii") != std::string::npos);
+    r.min_d_over_rs = 50.0;
+    r.max_v_over_c = 0.31;
+    CHECK(eh::post_newtonian_validity_warning(r).find("v / c") != std::string::npos);
+}
+
+namespace {
+
+/// A black hole with stars on bound, mostly eccentric orbits, so several fall in.
+std::string accretion_scenario(int threads) {
+    std::mt19937_64 rng(2024);
+    std::uniform_real_distribution<double> u(-1.0, 1.0);
+    std::string text =
+        "[simulation]\nintegrator = \"pn_verlet\"\nspeed_of_light = 50.0\ndt = 2e-4\nsteps = 1500\n"
+        "collisions = true\nsoftening = 0.0\nthreads = " + std::to_string(threads) +
+        "\ndiagnostics_interval = 250\n\n"
+        "[[body]]\nmass = 100.0\nposition = [0,0,0]\nblack_hole = true\n";
+    for (int i = 0; i < 40; ++i) {
+        const double x = u(rng), y = u(rng), z = u(rng);
+        const double r = std::sqrt(x * x + y * y + z * z) + 0.3;  // 0.3 .. 2.0 from the hole
+        // Sub-circular speed in a random direction: orbits plunge close to the hole.
+        const double vs = 3.0 * std::sqrt(100.0 / r) * 0.25;
+        text += "[[body]]\nmass = 0.01\nposition = [" + std::to_string(x * r) + "," +
+                std::to_string(y * r) + "," + std::to_string(z * r) + "]\nvelocity = [" +
+                std::to_string(u(rng) * vs) + "," + std::to_string(u(rng) * vs) + "," +
+                std::to_string(u(rng) * vs) + "]\nradius = 0.02\n";
+    }
+    return text;
+}
+
+eh::RunResult run_accretion(int threads) {
+    eh::testing::TempDir dir;
+    eh::RunOptions options;
+    options.output_dir = dir.path();
+    options.write_binary = false;
+    options.write_csv = false;
+    return eh::run_simulation(eh::parse_scenario(accretion_scenario(threads)), options);
+}
+
+}  // namespace
+
+TEST_CASE("A11: accretion is bitwise identical for 1, 2 and 4 threads", "[black_hole][A11][determinism]") {
+    const eh::RunResult ref = run_accretion(1);
+    CHECK(ref.merges >= 1);  // the test is meaningless if nothing is absorbed
+    CHECK(ref.final_bodies.is_black_hole(0));
+    for (const int threads : {2, 4}) {
+        const eh::RunResult r = run_accretion(threads);
+        REQUIRE(r.merges == ref.merges);
+        REQUIRE(r.final_bodies.size() == ref.final_bodies.size());
+        for (std::size_t i = 0; i < ref.final_bodies.size(); ++i) {
+            CHECK(r.final_bodies.id(i) == ref.final_bodies.id(i));
+            CHECK(r.final_bodies.kind(i) == ref.final_bodies.kind(i));
+            CHECK(r.final_bodies.mass(i) == ref.final_bodies.mass(i));
+            CHECK(r.final_bodies.radius(i) == ref.final_bodies.radius(i));
+            CHECK(r.final_bodies.position(i).x == ref.final_bodies.position(i).x);
+            CHECK(r.final_bodies.position(i).y == ref.final_bodies.position(i).y);
+            CHECK(r.final_bodies.velocity(i).z == ref.final_bodies.velocity(i).z);
+        }
+        CHECK(r.lost_energy == ref.lost_energy);
+    }
 }
