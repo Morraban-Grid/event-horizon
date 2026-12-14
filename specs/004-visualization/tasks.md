@@ -1,0 +1,46 @@
+# 004 - Tasks
+
+Legend: [ ] todo, [x] done. Each task lists the spec items it satisfies.
+
+## Milestone 1: Scene and camera
+- [ ] T1. `eh_view` library, `EH_BUILD_VIEWER` option (viewer OFF without a network), N1 check. (R19, N1, N7, A17)
+- [ ] T2. `FrameSource` concept and `ReplaySource` over the existing reader; merges and ids. (R1, R3, A1, A2)
+- [ ] T3. Camera: orbit, zoom, pan, perspective and orthographic, follow targets. (R4, A3)
+- [ ] T4. Scene: culling, sprites, mass colour ramp (decide the palette, section 8), kinds. (R6, A6)
+- [ ] T5. Auto-framing and picking. (R5, R12, A4, A5)
+- [ ] T6. `Playback` state machine. (R10, A15)
+
+## Milestone 2: Software renderer and screenshots
+- [ ] T7. `Image`, rasteriser for discs with anti-aliasing, additive glow, deterministic. (R15, A7, A8)
+- [ ] T8. Trails (`TrailStore`) and the trail renderer. (R7, A8)
+- [ ] T9. Black-hole look and lensing offsets; decide byte-exact versus 1-level tolerance. (R8, A8)
+- [ ] T10. PNG writer with the vendored encoder. (R17, A9)
+- [ ] T11. `event-horizon-view screenshot`, option validation, committed reference image, no-allocation and speed tests. (R16, A7, A10, A13, N3)
+
+## Milestone 3: Interactive viewer
+- [ ] T12. GLFW window, glad, context creation, resize and high DPI, graceful absence. (R14, R18)
+- [ ] T13. GL sprite renderer (instanced) fed by the scene arrays. (R14)
+- [ ] T14. ImGui HUD, help overlay, selection panel. (R11, R12, R13)
+- [ ] T15. Controls: camera mouse and keys, playback, seek, save screenshot. (R10, R13, R16)
+- [ ] T16. `replay` command; OpenGL smoke test under llvmpipe. (R1, A11)
+
+## Milestone 4: Trails, black-hole look and level of detail in GL
+- [ ] T17. GL trails. (R7, R14)
+- [ ] T18. GL black-hole effect with parity against the software renderer. (R8, A11)
+- [ ] T19. Level of detail for large N; scene timing at 10,000 bodies. (R9, A12)
+
+## Milestone 5: Live mode
+- [ ] T20. Triple-buffer hand-off with latest-wins policy; unit and stress tests. (R2, N2, A14)
+- [ ] T21. `LiveSource` over the run driver (`on_step` hook, no change to physics). (R2, R3)
+- [ ] T22. `run` command, `--pause-sim`, clean shutdown under 1 s. (R2, R10, N4, A16)
+- [ ] T23. TSan coverage of the hand-off and the viewer threads. (N6, A16)
+
+## Milestone 6: Scenarios, docs and CI
+- [ ] T24. `tools/solar_system.py` and the `solar-system` scenario; ADR 0014 (source of the elements). (R21, A18)
+- [ ] T25. `tools/s2_scenario.py` and the `s2-sgr-a` scenario; precession test. (R22, A18)
+- [ ] T26. CI: viewer build on three platforms, llvmpipe smoke test, sanitizers. (N5, N6, A19)
+- [ ] T27. README: viewer usage, key bindings, scenarios table; ADRs 0013 (software renderer), 0015 (graphics stack); spec amendments with measured values. (R13, R23, all)
+- [ ] T28. **README screenshots** of planets, stars and black holes (spec 003 FINAL reminder, requested by the project owner): generate them with `screenshot`, commit the PNGs under `docs/images/` and show them in the README.
+
+## Project-wide reminder
+- [ ] FINAL. Check that T28 is done before closing this spec.
