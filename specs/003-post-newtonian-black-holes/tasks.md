@@ -24,11 +24,11 @@ Legend: [ ] todo, [x] done. Each task lists the spec items it satisfies.
 - [x] T15. 1PN conservation over 100 orbits; calibrate thresholds. (A4)
 
 ## Milestone 4: Black holes
-- [ ] T16. Horizon radius `r_s` from mass and `c`, exact to 1 ulp. (R8, A9)
-- [ ] T17. Black-hole merge rule in `CollisionSystem`. (R9, R10, A10)
+- [x] T16. Horizon radius `r_s` from mass and `c`, exact to 1 ulp. (R8, A9)
+- [x] T17. Black-hole merge rule in `CollisionSystem`. (R9, R10, A10)
 - [ ] T18. Diagnostics `d / r_s` and `v / c`; CLI warning at the R11 thresholds. (R11, A12)
 - [ ] T19. Accretion determinism across thread counts. (A11, N1)
-- [ ] T20. Radial infall test: absorption, conservation, id and radius of the survivor. (A10)
+- [x] T20. Radial infall test: absorption, conservation, id and radius of the survivor. (A10)
 
 ## Milestone 5: Scenarios, docs and CI
 - [ ] T21. Scenarios `perihelion-precession` and `black-hole-accretion`. (R14)

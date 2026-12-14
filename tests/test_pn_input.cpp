@@ -68,7 +68,7 @@ TEST_CASE("A merge with a black hole keeps the black-hole kind", "[bodies][kind]
     b.add(0.5, {0.5, 0, 0}, {}, 1.0, BodyKind::BlackHole);  // ... than the black hole
     eh::GravityParams g;
     g.threads = 1;
-    eh::CollisionSystem system(eh::CollisionMethod::Direct, g);
+    eh::CollisionSystem system(eh::CollisionMethod::Direct, g, 100.0);
     CHECK(system.resolve(b).merges == 1);
     REQUIRE(b.size() == 1);
     CHECK(b.is_black_hole(0));

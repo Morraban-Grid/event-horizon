@@ -79,7 +79,7 @@ public:
                         options.output_dir / "diagnostics.csv"),
                        s.speed_of_light.has_value()),
           collisions_(s.force == ForceKind::Direct ? CollisionMethod::Direct : CollisionMethod::Tree,
-                      s.gravity) {
+                      s.gravity, s.speed_of_light) {
         if (bodies_.size() > std::numeric_limits<std::uint32_t>::max()) {
             throw ValidationError("too many bodies for the snapshot format");
         }

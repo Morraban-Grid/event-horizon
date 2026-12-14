@@ -6,6 +6,7 @@
 
 #include "core/error.hpp"
 #include "core/parallel.hpp"
+#include "physics/post_newtonian.hpp"
 
 namespace eh {
 
@@ -191,8 +192,9 @@ void CollisionDetector::detect_tree(const Bodies& bodies, int nt) {
 // Resolution
 // ---------------------------------------------------------------------------
 
-CollisionSystem::CollisionSystem(CollisionMethod method, const GravityParams& gravity)
-    : method_(method), gravity_(gravity) {}
+CollisionSystem::CollisionSystem(CollisionMethod method, const GravityParams& gravity,
+                                 std::optional<double> speed_of_light)
+    : method_(method), gravity_(gravity), c_(speed_of_light) {}
 
 std::uint32_t CollisionSystem::find_owner(std::uint32_t i) {
     std::uint32_t root = i;
@@ -206,12 +208,23 @@ std::uint32_t CollisionSystem::find_owner(std::uint32_t i) {
 }
 
 double CollisionSystem::merge(Bodies& bodies, std::uint32_t a, std::uint32_t b) {
-    // The survivor is the more massive body; a tie goes to the smaller id.
+    // The survivor is the black hole if exactly one body is one, otherwise the more
+    // massive body; a tie goes to the smaller id.
     std::uint32_t s = a;
     std::uint32_t x = b;
     const double ma = bodies.mass(a);
     const double mb = bodies.mass(b);
-    if (mb > ma || (mb == ma && bodies.id(b) < bodies.id(a))) std::swap(s, x);
+    const bool bh_a = bodies.is_black_hole(a);
+    const bool bh_b = bodies.is_black_hole(b);
+    if (bh_a != bh_b) {
+        if (bh_b) std::swap(s, x);
+    } else if (mb > ma || (mb == ma && bodies.id(b) < bodies.id(a))) {
+        std::swap(s, x);
+    }
+    const bool black_hole = bh_a || bh_b;
+    if (black_hole && !c_) {
+        throw ValidationError("a black hole merge needs the speed of light");
+    }
 
     const double eps2 = gravity_.softening * gravity_.softening;
     const double G = gravity_.G;
@@ -244,7 +257,10 @@ double CollisionSystem::merge(Bodies& bodies, std::uint32_t a, std::uint32_t b) 
     }
     const double rs = bodies.radius(s);
     const double rx = bodies.radius(x);
-    const double radius = std::cbrt(rs * rs * rs + rx * rx * rx);  // volume conserving
+    // Ordinary bodies conserve volume; a black hole horizon grows linearly with mass.
+    const double radius = black_hole && total > 0.0
+                              ? horizon_radius(gravity_.G, total, *c_)
+                              : std::cbrt(rs * rs * rs + rx * rx * rx);
 
     double after = 0.5 * total * norm2(velocity);
     const std::size_t n = bodies.size();
@@ -260,7 +276,7 @@ double CollisionSystem::merge(Bodies& bodies, std::uint32_t a, std::uint32_t b) 
     bodies.set_position(s, position);
     bodies.set_velocity(s, velocity);
     bodies.radii()[s] = radius;
-    if (bodies.is_black_hole(x)) bodies.set_kind(s, BodyKind::BlackHole);  // radius rule: spec 003 T17
+    if (black_hole) bodies.set_kind(s, BodyKind::BlackHole);
     owner_[x] = s;
     consumed_[x] = 1;
     return before - after;

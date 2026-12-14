@@ -28,6 +28,7 @@ add_executable(eh_tests
     test_hermite.cpp
     test_collisions.cpp
     test_driver.cpp
+    test_black_holes.cpp
     test_pn_input.cpp
     test_post_newtonian.cpp
     test_pn_integrator.cpp

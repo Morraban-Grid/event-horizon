@@ -9,6 +9,7 @@
 #include <toml++/toml.hpp>
 
 #include "core/error.hpp"
+#include "physics/post_newtonian.hpp"
 
 namespace eh {
 
@@ -314,7 +315,7 @@ Scenario parse_scenario(std::string_view toml_text, const std::string& source) {
                 r.fail(where + ".radius", "must not be given for a black hole: it is 2 G M / c^2");
             }
             if (!(mass > 0.0)) r.fail(where + ".mass", "must be positive for a black hole");
-            radius = 2.0 * s.gravity.G * mass / (*s.speed_of_light * *s.speed_of_light);
+            radius = horizon_radius(s.gravity.G, mass, *s.speed_of_light);
         }
         try {
             s.bodies.add(mass, position, velocity, radius,

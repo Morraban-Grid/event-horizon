@@ -181,4 +181,20 @@ Diagnostics compute_post_newtonian_diagnostics(const Bodies& bodies, const Gravi
     return d;
 }
 
+double horizon_radius(double G, double mass, double c) {
+    if (!(std::isfinite(G) && G > 0.0) || !(std::isfinite(mass) && mass > 0.0) ||
+        !(std::isfinite(c) && c > 0.0)) {
+        throw ValidationError("horizon radius needs finite positive G, mass and speed of light");
+    }
+    // 2 G M = p + e and c^2 = q + f exactly (two-product by fma).
+    const double p = 2.0 * G * mass;  // the factor 2 is exact; G * mass is rounded once
+    const double e = std::fma(2.0 * G, mass, -p);
+    const double q = c * c;
+    const double f = std::fma(c, c, -q);
+    const double r = p / q;
+    // r (q + f) = p + e  =>  correction = (p + e - r q - r f) / q, with p - r q exact by fma.
+    const double rem = std::fma(-r, q, p) + e - r * f;
+    return r + rem / q;
+}
+
 }  // namespace eh

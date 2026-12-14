@@ -56,6 +56,14 @@ private:
     mutable std::vector<double> phi_;
 };
 
+/// Schwarzschild radius `r_s = 2 G M / c^2` (spec 003 R8, A9).
+///
+/// Computed with error-free products (fma) and one correction step, so the result is
+/// within 1 ulp of the exact value (in practice correctly rounded) instead of the
+/// up to 1.5 ulp of the naive `2 G M / (c c)`. Throws ValidationError unless G, M and c
+/// are finite and positive.
+double horizon_radius(double G, double mass, double c);
+
 /// The conserved 1PN quantities are E = E_0 + E_1 / c^2 and P = P_0 + P_1 / c^2, where
 /// E_0 and P_0 are the Newtonian energy and momentum. This holds the 1/c^2 terms,
 /// derived from the EIH Lagrangian (tools/derive_1pn.py):

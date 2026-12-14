@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <vector>
 
 #include "core/bodies.hpp"
@@ -70,6 +71,13 @@ struct MergeReport {
 /// another body is redirected to that body and merged only if the merged bodies
 /// still overlap. Overlaps created by a merge itself are found on the next call.
 ///
+/// Black holes (spec 003 R9, R10; needs `speed_of_light`): in a merge that involves a
+/// black hole, the black hole survives (the more massive one if both are, ties to the
+/// smaller id), whatever the masses, and the result is a black hole whose radius is
+/// `2 G M_total / c^2` (linear in mass). Two ordinary bodies merge as above. A body of
+/// radius 0 never collides, also not with a black hole (a point particle is not
+/// absorbed). `lost_energy` is the Newtonian bookkeeping of spec 002 also in 1PN runs.
+///
 /// Merged bodies are removed from `bodies` with their order preserved. Afterwards
 /// the caller must recompute accelerations and reset integrator caches.
 ///
@@ -81,7 +89,9 @@ struct MergeReport {
 /// total energy gives a conserved quantity between merges.
 class CollisionSystem {
 public:
-    CollisionSystem(CollisionMethod method, const GravityParams& gravity);
+    /// `speed_of_light` is required for black holes to merge; it is the `c` of the run.
+    CollisionSystem(CollisionMethod method, const GravityParams& gravity,
+                    std::optional<double> speed_of_light = std::nullopt);
 
     /// Detects and resolves collisions. Throws ValidationError for invalid gravity
     /// parameters.
@@ -100,6 +110,7 @@ private:
 
     CollisionMethod method_;
     GravityParams gravity_;
+    std::optional<double> c_;
     CollisionDetector detector_;
     std::vector<std::uint32_t> owner_;
     std::vector<std::uint8_t> consumed_;
