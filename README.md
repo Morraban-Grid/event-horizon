@@ -25,7 +25,7 @@ modern C++20 with concurrent and parallel computing at its core.
 | Version | Scope | State |
 |---------|-------|-------|
 | v0.1 | Point bodies, Velocity Verlet/Leapfrog, softened gravity, CSV/binary output, diagnostics | done |
-| v0.2 | Barnes-Hut, higher-order/adaptive integrators, collisions and mergers | [spec 002](specs/002-scale-and-collisions/spec.md) in review |
+| v0.2 | Barnes-Hut, Yoshida4 and adaptive Hermite4 integrators, collisions and mergers | done ([spec 002](specs/002-scale-and-collisions/spec.md)) |
 | v0.3 | Post-Newtonian black holes, Schwarzschild radius, event horizon, accretion | planned |
 | v0.4 | Real-time visualization and more scenarios (Solar System, S2 around Sgr A*) | planned |
 
@@ -101,8 +101,20 @@ Unknown keys are rejected so typos are never silently ignored, and so are
 combinations that cannot work, with a message naming the keys: `hermite4` with
 `barnes_hut` (it needs jerks, which the tree code does not provide), `adaptive`
 without `hermite4`, `steps` with `adaptive`, and so on. Shipped scenarios live in
-[`scenarios/`](scenarios/): `two-body-circular`, `figure-eight` and
-`random-cluster`.
+[`scenarios/`](scenarios/):
+
+| Scenario | What it shows | Time on the 4-thread development machine |
+|----------|---------------|------------------------------------------|
+| `two-body-circular` | A light body on a circular orbit | instant |
+| `figure-eight` | Three equal masses on the figure-eight choreography | instant |
+| `random-cluster` | 200 bodies, direct forces | a few seconds |
+| `plummer-10k` | 10,000-body Plummer sphere, Barnes-Hut, energy drift 6.3e-6 | 7 s |
+| `eccentric-kepler` | e = 0.9 orbit for 20 periods, adaptive Hermite4 (6,809 steps), drift 1.7e-5 | 0.02 s |
+| `cold-collapse` | 1,000 bodies at rest collapse and merge (993 mergers, 7 bodies left), `E + lost_energy` drift 1.3e-6 | 3.5 s |
+
+Regenerate or vary the cluster scenarios with `generate-cluster` (`--model`
+`uniform|cold|plummer`, `--radius`, `--force`, `--collisions`, ...); the exact
+command is in the header of each file.
 
 Choosing an integrator: Velocity Verlet and Yoshida4 are symplectic, so their energy
 error stays bounded over very long runs; Yoshida4 is fourth order (about a million

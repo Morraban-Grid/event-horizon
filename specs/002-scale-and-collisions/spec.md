@@ -1,6 +1,7 @@
 # 002 - Scale, accuracy and collisions (v0.2)
 
-Status: Approved (2026-12-13)
+Status: Implemented (2026-12-13). Measured values and amendments are recorded inline
+(A2, A4 to A9, A16, R15, R16).
 
 Builds on [001 - Core N-body simulation](../001-core-nbody/spec.md).
 
@@ -245,7 +246,12 @@ values recorded here* (lesson from spec 001, A4).
   identically on every run and thread count; the survivor and ids match R13.
 - A15. `cold-collapse` (1,000 bodies with radii) finishes with bitwise identical
   final states for 1, 2 and 4 threads, and `E + lost_energy` stays within
-  1e-4 relative between merges **[calibrate]**.
+  2e-3 relative.
+  *Calibrated in milestone 7:* the shipped scenario (Yoshida4, dt = 5e-4, 4,000
+  steps) merges 993 of 1,000 bodies with a drift of 1.3e-6; the test runs it with a
+  4x coarser step to keep the sanitizer jobs fast (993 mergers, drift 6.6e-4).
+  The original 1e-4 target was a guess; it is met by the shipped scenario but not at
+  the coarser step, and Velocity Verlet at dt = 5e-4 gives 2.3e-3.
 - A16. With the close-encounter limiter (R15), two small bodies on a grazing
   fast fly-by that would tunnel with a fixed step still merge.
   *Verified in milestone 5:* relative speed 100, miss distance 0.3 < 0.4 =

@@ -1,0 +1,23 @@
+# Eccentric Kepler orbit (e = 0.9, a = 1) of a light planet around a star, from pericentre,
+# in the centre-of-mass frame, natural units (G = 1). Adaptive Hermite4 for 20 orbits.
+# Orbital period T = 6.2800460687587085; end_time = 20 T; one snapshot per orbit.
+name = "eccentric-kepler"
+
+[simulation]
+integrator = "hermite4"
+time_step = "adaptive"
+dt = 0.31400230343793545      # largest step: T / 20
+eta = 0.005
+end_time = 125.60092137517417
+output_time_interval = 6.2800460687587085
+G = 1
+
+[[body]]
+mass = 1.0
+position = [-9.99000999000999e-05, 0.0, 0.0]
+velocity = [0.0, -0.0043567211272950435, 0.0]
+
+[[body]]
+mass = 0.001
+position = [0.09990009990009989, 0.0, 0.0]
+velocity = [0.0, 4.3567211272950432, 0.0]

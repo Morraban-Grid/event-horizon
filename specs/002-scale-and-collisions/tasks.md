@@ -48,10 +48,10 @@ task of their own.
 - [x] T31. CLI: options, large-N diagnostics warning. (R18)
 
 ## Milestone 7: Scenarios, docs and CI
-- [ ] T32. Scenarios: `plummer-10k`, `eccentric-kepler`, `cold-collapse`. (R20)
-- [ ] T33. Cold-collapse determinism and energy test. (A15)
-- [ ] T34. Extend sanitizer CI coverage and no-allocation tests to new code. (A19, N2, N3)
-- [ ] T35. README, ADRs 0007 to 0009 finalized, spec amendments with measured values.
+- [x] T32. Scenarios: `plummer-10k`, `eccentric-kepler`, `cold-collapse`. (R20)
+- [x] T33. Cold-collapse determinism and energy test. (A15)
+- [x] T34. Extend sanitizer CI coverage and no-allocation tests to new code. (A19, N2, N3)
+- [x] T35. README, ADRs 0007 to 0009 finalized, spec amendments with measured values.
 
 ## Project-wide reminder
 - [ ] FINAL. After v0.4 (renderer), add screenshots of planets, stars and black

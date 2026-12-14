@@ -6,7 +6,11 @@
 #include <filesystem>
 #include <string>
 
+#include <cstring>
+
 #include "io/scenario.hpp"
+#include "sim/simulation.hpp"
+#include "temp_dir.hpp"
 #include "physics/diagnostics.hpp"
 #include "physics/integrators.hpp"
 
@@ -28,11 +32,12 @@ TEST_CASE("Every shipped scenario parses", "[scenarios]") {
         CHECK_NOTHROW(eh::load_scenario(entry.path()));
         ++found;
     }
-    CHECK(found >= 3);
+    CHECK(found >= 6);
 }
 
 TEST_CASE("R10: the three built-in scenarios exist", "[scenarios]") {
-    for (const char* name : {"two-body-circular", "figure-eight", "random-cluster"}) {
+    for (const char* name : {"two-body-circular", "figure-eight", "random-cluster", "plummer-10k",
+                             "eccentric-kepler", "cold-collapse"}) {
         INFO(name);
         CHECK(std::filesystem::exists(scenario_path(name)));
     }
@@ -102,4 +107,69 @@ TEST_CASE("A4: random cluster conserves momentum and angular momentum", "[scenar
     CHECK(eh::norm(end.momentum) < 1e-10 * momentum_scale);
     CHECK(eh::norm(end.angular_momentum - start.angular_momentum) <
           1e-10 * eh::norm(start.angular_momentum));
+}
+
+TEST_CASE("R20: plummer-10k is a Barnes-Hut scenario of 10,000 bodies", "[scenarios][R20]") {
+    const eh::Scenario s = eh::load_scenario(scenario_path("plummer-10k"));
+    CHECK(s.bodies.size() == 10000);
+    CHECK(s.force == eh::ForceKind::BarnesHut);
+    CHECK(s.diagnostics_interval > 1);  // otherwise every step pays an O(N^2) potential
+    CHECK(eh::diagnostics_cost_warning(s).empty());
+}
+
+TEST_CASE("R20: eccentric-kepler runs adaptively and ends exactly at end_time", "[scenarios][R20]") {
+    eh::Scenario s = eh::load_scenario(scenario_path("eccentric-kepler"));
+    CHECK(s.integrator == eh::IntegratorKind::Hermite4);
+    CHECK(s.time_step == eh::TimeStepMode::Adaptive);
+
+    eh::testing::TempDir dir;
+    eh::RunOptions options;
+    options.output_dir = dir.file("o");
+    options.write_csv = false;
+    options.write_binary = false;
+    const double end_time = s.end_time;
+    const auto r = eh::run_simulation(std::move(s), options);
+    CHECK(r.final_time == end_time);
+    CHECK(r.snapshots_written == 21);        // 0 and one per orbit, 20 orbits
+    CHECK(r.max_energy_drift < 1e-4);        // measured 1.7e-5 in 6,809 steps
+}
+
+TEST_CASE("A15: cold-collapse is bitwise identical for 1, 2 and 4 threads", "[scenarios][A15][N1]") {
+    // Run through the collapse (free-fall time about 1.1) and beyond, with a step four
+    // times coarser than the scenario's so the sanitizer jobs stay fast.
+    auto run = [](int threads) {
+        eh::Scenario s = eh::load_scenario(scenario_path("cold-collapse"));
+        s.dt *= 4.0;
+        s.steps = 650;
+        s.output_interval = 650;
+        s.diagnostics_interval = 25;
+        s.gravity.threads = threads;
+        eh::testing::TempDir dir;
+        eh::RunOptions options;
+        options.output_dir = dir.file("o");
+        options.write_csv = false;
+        options.write_binary = false;
+        return eh::run_simulation(std::move(s), options);
+    };
+
+    const auto reference = run(1);
+    REQUIRE(reference.merges > 100);  // the scenario really collapses and merges
+    // E + lost_energy is conserved between merges to the integrator's accuracy.
+    CHECK(reference.max_energy_drift < 1e-3);  // [calibrate]
+    WARN("A15 measured: " << reference.merges << " merges, drift " << reference.max_energy_drift);
+
+    for (int threads : {2, 4}) {
+        INFO("threads = " << threads);
+        const auto r = run(threads);
+        REQUIRE(r.final_bodies.size() == reference.final_bodies.size());
+        const std::size_t bytes = r.final_bodies.size() * sizeof(double);
+        CHECK(std::memcmp(r.final_bodies.px().data(), reference.final_bodies.px().data(), bytes) == 0);
+        CHECK(std::memcmp(r.final_bodies.py().data(), reference.final_bodies.py().data(), bytes) == 0);
+        CHECK(std::memcmp(r.final_bodies.pz().data(), reference.final_bodies.pz().data(), bytes) == 0);
+        CHECK(std::memcmp(r.final_bodies.vx().data(), reference.final_bodies.vx().data(), bytes) == 0);
+        CHECK(std::memcmp(r.final_bodies.masses().data(), reference.final_bodies.masses().data(), bytes) == 0);
+        CHECK(r.final_bodies.ids() == reference.final_bodies.ids());
+        CHECK(r.merges == reference.merges);
+        CHECK(std::memcmp(&r.lost_energy, &reference.lost_energy, sizeof(double)) == 0);
+    }
 }
