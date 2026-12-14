@@ -245,3 +245,25 @@ TEST_CASE("N4 probe control: the probe does detect allocations", "[allocations][
     ::operator delete(block);
     CHECK(probe.count() >= 1);
 }
+
+TEST_CASE("N3: black-hole accretion merges do not allocate after warm-up",
+          "[allocations][N3][pn][collisions]") {
+    for (auto method : {eh::CollisionMethod::Direct, eh::CollisionMethod::Tree}) {
+        eh::Bodies proto = eh::testing::make_cluster(300, 12);
+        for (auto& r : proto.radii()) r = 0.15;
+        proto.add(50.0, {0, 0, 0}, {0, 0, 0}, 0.4, eh::BodyKind::BlackHole);
+        eh::GravityParams params;
+        params.softening = 0.05;
+        params.threads = 1;
+        eh::CollisionSystem system(method, params, 10.0);
+
+        eh::Bodies warm = proto;
+        eh::Bodies measured = proto;
+        CHECK(system.resolve(warm).merges > 0);  // warm-up sizes the buffers
+
+        AllocationProbe probe;
+        const auto report = system.resolve(measured);
+        CHECK(probe.count() == 0);
+        CHECK(report.merges > 0);
+    }
+}
