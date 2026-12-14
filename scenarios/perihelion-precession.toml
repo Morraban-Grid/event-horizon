@@ -1,0 +1,26 @@
+# Perihelion precession with exaggerated relativity: a planet (mass ratio 1e-6) on an
+# e = 0.5, a = 1 orbit around a star, G = M = 1, c = 10 (G M / (c^2 a) = 0.01). The
+# pericentre advances by 6 pi G M / (c^2 a (1 - e^2)) = 0.2513 rad per orbit (1PN, spec 003
+# A3). Starts at pericentre in the centre-of-mass frame; 10 orbits, 2000 steps per orbit.
+# The 1PN energy drifts by about 3% at this exaggerated epsilon (spec 003 A4: truncation, not
+# the integrator). Orbital period T = 6.283182165589289; one snapshot per orbit.
+name = "perihelion-precession"
+
+[simulation]
+integrator = "pn_verlet"
+speed_of_light = 10.0
+dt = 0.0031415910827946444
+steps = 20000
+output_interval = 2000
+diagnostics_interval = 200
+G = 1
+
+[[body]]
+mass = 1.0
+position = [-4.999995000005e-07, 0.0, 0.0]
+velocity = [0.0, -1.732049941544123e-06, 0.0]
+
+[[body]]
+mass = 1e-06
+position = [0.49999950000050003, 0.0, 0.0]
+velocity = [0.0, 1.732049941544123, 0.0]

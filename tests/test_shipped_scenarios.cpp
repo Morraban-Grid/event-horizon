@@ -32,12 +32,13 @@ TEST_CASE("Every shipped scenario parses", "[scenarios]") {
         CHECK_NOTHROW(eh::load_scenario(entry.path()));
         ++found;
     }
-    CHECK(found >= 6);
+    CHECK(found >= 8);
 }
 
 TEST_CASE("R10: the three built-in scenarios exist", "[scenarios]") {
     for (const char* name : {"two-body-circular", "figure-eight", "random-cluster", "plummer-10k",
-                             "eccentric-kepler", "cold-collapse"}) {
+                             "eccentric-kepler", "cold-collapse", "perihelion-precession",
+                             "black-hole-accretion"}) {
         INFO(name);
         CHECK(std::filesystem::exists(scenario_path(name)));
     }
@@ -172,4 +173,43 @@ TEST_CASE("A15: cold-collapse is bitwise identical for 1, 2 and 4 threads", "[sc
         CHECK(r.merges == reference.merges);
         CHECK(std::memcmp(&r.lost_energy, &reference.lost_energy, sizeof(double)) == 0);
     }
+}
+
+TEST_CASE("R14: perihelion-precession is a 1PN scenario of two bodies", "[scenarios][R14][pn]") {
+    eh::Scenario s = eh::load_scenario(scenario_path("perihelion-precession"));
+    CHECK(s.integrator == eh::IntegratorKind::PnVerlet);
+    REQUIRE(s.speed_of_light.has_value());
+    CHECK(*s.speed_of_light == 10.0);
+    CHECK(s.bodies.size() == 2);
+
+    eh::testing::TempDir dir;
+    eh::RunOptions options;
+    options.output_dir = dir.file("o");
+    options.write_csv = false;
+    options.write_binary = false;
+    const auto r = eh::run_simulation(std::move(s), options);
+    CHECK(r.snapshots_written == 11);  // 0 and one per orbit, 10 orbits
+    CHECK(r.max_energy_drift < 5e-2);  // measured 3.1e-2: 1PN truncation at epsilon = 0.01
+    CHECK(eh::post_newtonian_validity_warning(r).empty());
+}
+
+TEST_CASE("R14: black-hole-accretion swallows stars and the black hole keeps id 0", "[scenarios][R14][pn]") {
+    eh::Scenario s = eh::load_scenario(scenario_path("black-hole-accretion"));
+    CHECK(s.collisions);
+    CHECK(s.bodies.size() == 41);
+    CHECK(s.bodies.is_black_hole(0));
+
+    eh::testing::TempDir dir;
+    eh::RunOptions options;
+    options.output_dir = dir.file("o");
+    options.write_csv = false;
+    options.write_binary = false;
+    const auto r = eh::run_simulation(std::move(s), options);
+    CHECK(r.merges >= 1);  // measured 7
+    CHECK(r.final_bodies.size() == 41 - r.merges);
+    CHECK(r.final_bodies.id(0) == 0);
+    CHECK(r.final_bodies.is_black_hole(0));
+    CHECK(r.final_bodies.mass(0) > 100.0);  // it absorbed at least one star
+    CHECK(r.final_bodies.mass(0) <= 100.0 + 0.01 * static_cast<double>(r.merges) + 1e-12);
+    CHECK_FALSE(eh::post_newtonian_validity_warning(r).empty());  // infall leaves the 1PN range
 }

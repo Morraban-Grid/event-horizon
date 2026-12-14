@@ -31,7 +31,7 @@ Legend: [ ] todo, [x] done. Each task lists the spec items it satisfies.
 - [x] T20. Radial infall test: absorption, conservation, id and radius of the survivor. (A10)
 
 ## Milestone 5: Scenarios, docs and CI
-- [ ] T21. Scenarios `perihelion-precession` and `black-hole-accretion`. (R14)
+- [x] T21. Scenarios `perihelion-precession` and `black-hole-accretion`. (R14)
 - [ ] T22. Sanitizer and allocation coverage for the new code. (A16, N2, N3)
 - [ ] T23. README, ADRs 0010 to 0012, spec amendments with measured values. (all)
 - [ ] T24. Decide whether `speed_of_light` gets a default (section 8) and record it. (R1)
