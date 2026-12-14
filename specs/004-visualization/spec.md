@@ -1,6 +1,8 @@
 # 004 - Real-time visualization and new scenarios (v0.4)
 
-Status: Draft. Waiting for the decisions of section 7.
+Status: Approved (2026-12-14). All recommendations of section 7 were accepted: OpenGL 3.3 + GLFW +
+glad + Dear ImGui, a deterministic software renderer, replay first then live, an artistic
+black-hole effect, mean orbital elements, ImGui for the HUD. Section 8 questions stay open.
 
 Builds on [001](../001-core-nbody/spec.md), [002](../002-scale-and-collisions/spec.md) and
 [003](../003-post-newtonian-black-holes/spec.md).
