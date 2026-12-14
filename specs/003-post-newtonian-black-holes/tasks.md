@@ -1,0 +1,41 @@
+# 003 - Tasks
+
+Legend: [ ] todo, [x] done. Each task lists the spec items it satisfies.
+
+## Milestone 1: Foundation
+- [ ] T1. `Bodies::kind` array, carried through merges, compaction and validation. (R8, R10)
+- [ ] T2. Scenario keys `speed_of_light` and `black_hole`, with cross-validation and messages. (R1, R4, R7, R8, A14)
+- [ ] T3. Snapshot format v3 (writer), v1 and v2 readers kept, CSV `kind` column. (R13, A13)
+- [ ] T4. `IntegratorKind::PnVerlet` and driver plumbing (placeholder until M3). (R6)
+- [ ] T5. Test: all v0.1 and v0.2 behaviour unchanged without `speed_of_light`. (N5, A15)
+
+## Milestone 2: Post-Newtonian force
+- [ ] T6. Derive the EIH terms; record them in the ADR with the reference equations. (R2)
+- [ ] T7. Derive the 1PN energy and momentum from the Lagrangian (script under `tools/`). (R12, A4)
+- [ ] T8. `PostNewtonianForce` kernel, two passes, parallel and deterministic. (R2, R3, R5)
+- [ ] T9. Tests: Newtonian limit, two-body closed form, thread independence. (A1, A2, A5)
+- [ ] T10. No-allocation test for the kernel. (N3, A16)
+
+## Milestone 3: Integrator and conservation
+- [ ] T11. `PnVerlet` with implicit velocity update and iteration limit. (R6, A8)
+- [ ] T12. Order test and `c -> infinity` equivalence with Velocity Verlet. (A6, A7)
+- [ ] T13. 1PN energy and momentum in diagnostics; drift on 1PN energy plus `lost_energy`. (R12)
+- [ ] T14. Perihelion precession test with the Runge-Lenz vector. (A3)
+- [ ] T15. 1PN conservation over 100 orbits; calibrate thresholds. (A4)
+
+## Milestone 4: Black holes
+- [ ] T16. Horizon radius `r_s` from mass and `c`, exact to 1 ulp. (R8, A9)
+- [ ] T17. Black-hole merge rule in `CollisionSystem`. (R9, R10, A10)
+- [ ] T18. Diagnostics `d / r_s` and `v / c`; CLI warning at the R11 thresholds. (R11, A12)
+- [ ] T19. Accretion determinism across thread counts. (A11, N1)
+- [ ] T20. Radial infall test: absorption, conservation, id and radius of the survivor. (A10)
+
+## Milestone 5: Scenarios, docs and CI
+- [ ] T21. Scenarios `perihelion-precession` and `black-hole-accretion`. (R14)
+- [ ] T22. Sanitizer and allocation coverage for the new code. (A16, N2, N3)
+- [ ] T23. README, ADRs 0010 to 0012, spec amendments with measured values. (all)
+- [ ] T24. Decide whether `speed_of_light` gets a default (section 8) and record it. (R1)
+
+## Project-wide reminder
+- [ ] FINAL. After v0.4 (renderer), add screenshots of planets, stars and black
+  holes to README.md. Requested explicitly by the project owner; do not skip.
