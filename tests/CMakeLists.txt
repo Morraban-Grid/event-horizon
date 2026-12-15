@@ -30,11 +30,13 @@ add_executable(eh_tests
     test_driver.cpp
     test_black_holes.cpp
     test_view.cpp
+    test_view_render.cpp
     test_pn_input.cpp
     test_post_newtonian.cpp
     test_pn_integrator.cpp
 )
 target_link_libraries(eh_tests PRIVATE eh_core eh_view Catch2::Catch2WithMain)
+target_include_directories(eh_tests SYSTEM PRIVATE ${EH_STB_DIR})
 target_compile_definitions(eh_tests PRIVATE EH_SCENARIOS_DIR="${PROJECT_SOURCE_DIR}/scenarios"
                                           EH_TEST_DATA_DIR="${PROJECT_SOURCE_DIR}/tests/data")
 
@@ -92,3 +94,28 @@ set_tests_properties(cli_diagnostics_interval_override PROPERTIES PASS_REGULAR_E
 add_test(NAME headless_core_has_no_graphics_dependency
          COMMAND ${CMAKE_COMMAND} -DSOURCE_DIR=${PROJECT_SOURCE_DIR}/src
                  -P ${PROJECT_SOURCE_DIR}/tools/check_headless_core.cmake)
+
+# Spec 004 A10: the screenshot command, exercised as a real process.
+add_test(NAME cli_view_screenshot
+         COMMAND event-horizon-view screenshot ${PROJECT_SOURCE_DIR}/tests/data/v2_snapshot.ehs
+                 --size 320x180 -o ${CMAKE_CURRENT_BINARY_DIR}/cli_shot.png)
+set_tests_properties(cli_view_screenshot PROPERTIES PASS_REGULAR_EXPRESSION "wrote .*320x180")
+foreach(case
+        "frame_out_of_range|--frame;9999|--frame 9999 is out of range"
+        "bad_size|--size;banana|--size 'banana'"
+        "huge_size|--size;99999x10|--size '99999x10'"
+        "bad_target|--target;moon|--target 'moon'"
+        "frame_and_time|--frame;1;--time;0.5|--frame and --time"
+        "bad_zoom|--zoom;0|--zoom must be positive")
+    string(REPLACE "|" ";" parts "${case}")
+    list(GET parts 0 name)
+    list(GET parts 1 args)
+    list(GET parts 2 message)
+    add_test(NAME cli_view_screenshot_${name}
+             COMMAND event-horizon-view screenshot ${PROJECT_SOURCE_DIR}/tests/data/v2_snapshot.ehs
+                     ${args} -o ${CMAKE_CURRENT_BINARY_DIR}/cli_shot_bad.png)
+    set_tests_properties(cli_view_screenshot_${name} PROPERTIES PASS_REGULAR_EXPRESSION "error: .*${message}")
+endforeach()
+add_test(NAME cli_view_screenshot_missing_file
+         COMMAND event-horizon-view screenshot ${CMAKE_CURRENT_BINARY_DIR}/does-not-exist.ehs)
+set_tests_properties(cli_view_screenshot_missing_file PROPERTIES WILL_FAIL TRUE)

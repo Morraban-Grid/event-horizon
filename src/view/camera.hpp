@@ -40,6 +40,20 @@ struct Projected {
 /// Nearest visible depth, as a fraction of the camera distance.
 inline constexpr double kNearFraction = 1e-3;
 
+/// A camera prepared for projecting many points: the basis and the focal length are
+/// computed once. Build it with make_view().
+struct ProjectionView {
+    Vec3 eye, forward, right, up;
+    double focal = 0.0;       ///< pixels at distance 1 (perspective) or per distance unit
+    double ortho_scale = 0.0; ///< pixels per world unit, orthographic only
+    double near_depth = 0.0;
+    double half_w = 0.0;
+    double half_h = 0.0;
+    bool orthographic = false;
+};
+ProjectionView make_view(const Camera& camera, int width, int height);
+Projected project(const ProjectionView& view, const Vec3& p);
+
 /// Projects a world point into an image of `width x height` pixels (perspective or
 /// orthographic as the camera says). The image centre is the camera target.
 Projected project(const Camera& camera, const Vec3& p, int width, int height);

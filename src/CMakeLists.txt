@@ -60,3 +60,7 @@ else()
 endif()
 
 add_subdirectory(view)
+
+add_executable(event-horizon-view app/view_main.cpp)
+target_link_libraries(event-horizon-view PRIVATE eh_view CLI11::CLI11)
+target_compile_definitions(event-horizon-view PRIVATE EH_VERSION="${PROJECT_VERSION}")

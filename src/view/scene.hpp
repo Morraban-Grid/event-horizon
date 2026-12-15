@@ -14,7 +14,13 @@ struct SceneOptions {
     int width = 1280;
     int height = 720;
     double min_pixels = 2.0;  ///< smallest sprite radius in pixels (spec 004 R6)
+    /// The screen-space lensing offset around black holes (spec 004 R8).
+    bool lensing = true;
 };
+
+/// Colour of every body of the frame as build_scene would give it (black holes black).
+/// Used by the trails so a trail has the colour of its body.
+void body_colors(const Bodies& bodies, std::vector<std::uint32_t>& out);
 
 /// Packs 8-bit channels as `r | g << 8 | b << 16 | a << 24`.
 constexpr std::uint32_t pack_rgba(std::uint8_t r, std::uint8_t g, std::uint8_t b, std::uint8_t a = 255) {
@@ -41,6 +47,10 @@ struct Scene {
     std::vector<double> depth;         ///< distance along the view axis
     std::vector<double> radius_px;     ///< drawn radius in pixels, at least min_pixels
     std::vector<std::uint32_t> color;  ///< packed RGBA; black holes are black
+    /// Trail segments in pixels, oldest first within a trail (filled by build_trails).
+    std::vector<double> seg_x0, seg_y0, seg_x1, seg_y1;
+    std::vector<double> seg_alpha;
+    std::vector<std::uint32_t> seg_color;
     int width = 0;
     int height = 0;
 

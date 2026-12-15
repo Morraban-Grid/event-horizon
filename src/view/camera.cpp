@@ -37,27 +37,33 @@ void Camera::pan(double right_units, double up_units) {
     target += right_units * r + up_units * u;
 }
 
-Projected project(const Camera& camera, const Vec3& p, int width, int height) {
-    Vec3 f, r, u;
-    camera.basis(f, r, u);
-    const Vec3 d = p - camera.eye();
+ProjectionView make_view(const Camera& camera, int width, int height) {
+    ProjectionView v;
+    camera.basis(v.forward, v.right, v.up);
+    v.eye = camera.eye();
+    v.half_w = 0.5 * static_cast<double>(width);
+    v.half_h = 0.5 * static_cast<double>(height);
+    v.focal = v.half_h / std::tan(0.5 * camera.fov_y);
+    v.orthographic = camera.orthographic;
+    v.ortho_scale = v.focal / camera.distance;
+    v.near_depth = kNearFraction * camera.distance;
+    return v;
+}
+
+Projected project(const ProjectionView& v, const Vec3& p) {
+    const Vec3 d = p - v.eye;
     Projected out;
-    out.depth = dot(d, f);
-    out.in_front = out.depth > kNearFraction * camera.distance;
-    const double half_h = 0.5 * static_cast<double>(height);
-    const double half_w = 0.5 * static_cast<double>(width);
-    const double focal = half_h / std::tan(0.5 * camera.fov_y);  // pixels at distance 1
-    if (camera.orthographic) {
-        out.scale = focal / camera.distance;
-        out.x = half_w + out.scale * dot(d, r);
-        out.y = half_h - out.scale * dot(d, u);
-    } else {
-        // Behind the camera the division flips sign; callers check in_front.
-        out.scale = out.depth != 0.0 ? focal / out.depth : 0.0;
-        out.x = half_w + out.scale * dot(d, r);
-        out.y = half_h - out.scale * dot(d, u);
-    }
+    out.depth = dot(d, v.forward);
+    out.in_front = out.depth > v.near_depth;
+    // Behind the camera the perspective division flips sign; callers check in_front.
+    out.scale = v.orthographic ? v.ortho_scale : (out.depth != 0.0 ? v.focal / out.depth : 0.0);
+    out.x = v.half_w + out.scale * dot(d, v.right);
+    out.y = v.half_h - out.scale * dot(d, v.up);
     return out;
+}
+
+Projected project(const Camera& camera, const Vec3& p, int width, int height) {
+    return project(make_view(camera, width, height), p);
 }
 
 Vec3 resolve_target(const Bodies& bodies, TargetMode mode, std::uint32_t id, bool* fell_back) {

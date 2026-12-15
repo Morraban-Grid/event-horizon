@@ -21,6 +21,9 @@
 #include "physics/post_newtonian.hpp"
 #include "physics/integrators.hpp"
 #include "spatial/octree.hpp"
+#include "view/scene.hpp"
+#include "view/soft_renderer.hpp"
+#include "view/trails.hpp"
 #include "random_helpers.hpp"
 
 namespace {
@@ -265,5 +268,38 @@ TEST_CASE("N3: black-hole accretion merges do not allocate after warm-up",
         const auto report = system.resolve(measured);
         CHECK(probe.count() == 0);
         CHECK(report.merges > 0);
+    }
+}
+
+TEST_CASE("N3: scene construction, trails and the software renderer do not allocate after warm-up",
+          "[allocations][N3][view]") {
+    for (int threads : {1, 4}) {
+        INFO("threads = " << threads);
+        eh::Bodies bodies = eh::testing::make_cluster(500, 8);
+        bodies.add(100.0, {0, 0, 0}, {}, 0.3, eh::BodyKind::BlackHole);
+        eh::view::Camera camera;
+        camera.distance = 6.0;
+        eh::view::SceneOptions options;
+        options.width = 320;
+        options.height = 180;
+        eh::view::Scene scene;
+        eh::view::TrailStore trails(20);
+        eh::view::SoftRenderer renderer;
+        eh::view::Image image;
+
+        auto frame = [&] {
+            for (std::size_t i = 0; i < bodies.size(); ++i) {  // move a little so trails differ
+                bodies.set_position(i, bodies.position(i) + eh::Vec3{0.001, 0.002, 0.0});
+            }
+            trails.update(bodies);
+            eh::view::build_scene(bodies, camera, options, scene);
+            eh::view::build_trails(trails, camera, options, scene);
+            renderer.render(scene, image, threads);
+        };
+        for (int i = 0; i < 25; ++i) frame();  // warm-up fills the ring buffers and sizes everything
+
+        AllocationProbe probe;
+        for (int i = 0; i < 10; ++i) frame();
+        CHECK(probe.count() == 0);
     }
 }
