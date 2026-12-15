@@ -100,22 +100,18 @@ add_test(NAME cli_view_screenshot
          COMMAND event-horizon-view screenshot ${PROJECT_SOURCE_DIR}/tests/data/v2_snapshot.ehs
                  --size 320x180 -o ${CMAKE_CURRENT_BINARY_DIR}/cli_shot.png)
 set_tests_properties(cli_view_screenshot PROPERTIES PASS_REGULAR_EXPRESSION "wrote .*320x180")
-foreach(case
-        "frame_out_of_range|--frame;9999|--frame 9999 is out of range"
-        "bad_size|--size;banana|--size 'banana'"
-        "huge_size|--size;99999x10|--size '99999x10'"
-        "bad_target|--target;moon|--target 'moon'"
-        "frame_and_time|--frame;1;--time;0.5|--frame and --time"
-        "bad_zoom|--zoom;0|--zoom must be positive")
-    string(REPLACE "|" ";" parts "${case}")
-    list(GET parts 0 name)
-    list(GET parts 1 args)
-    list(GET parts 2 message)
+function(eh_view_cli_error name message)
     add_test(NAME cli_view_screenshot_${name}
              COMMAND event-horizon-view screenshot ${PROJECT_SOURCE_DIR}/tests/data/v2_snapshot.ehs
-                     ${args} -o ${CMAKE_CURRENT_BINARY_DIR}/cli_shot_bad.png)
-    set_tests_properties(cli_view_screenshot_${name} PROPERTIES PASS_REGULAR_EXPRESSION "error: .*${message}")
-endforeach()
+                     ${ARGN} -o ${CMAKE_CURRENT_BINARY_DIR}/cli_shot_bad.png)
+    set_tests_properties(cli_view_screenshot_${name} PROPERTIES PASS_REGULAR_EXPRESSION "error: [^\n]*${message}")
+endfunction()
+eh_view_cli_error(frame_out_of_range "--frame 9999 is out of range" --frame 9999)
+eh_view_cli_error(bad_size "--size 'banana'" --size banana)
+eh_view_cli_error(huge_size "--size '99999x10'" --size 99999x10)
+eh_view_cli_error(bad_target "--target 'moon'" --target moon)
+eh_view_cli_error(frame_and_time "--frame and --time" --frame 1 --time 0.5)
+eh_view_cli_error(bad_zoom "--zoom must be positive" --zoom 0)
 add_test(NAME cli_view_screenshot_missing_file
          COMMAND event-horizon-view screenshot ${CMAKE_CURRENT_BINARY_DIR}/does-not-exist.ehs)
 set_tests_properties(cli_view_screenshot_missing_file PROPERTIES WILL_FAIL TRUE)
