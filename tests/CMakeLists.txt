@@ -31,6 +31,7 @@ add_executable(eh_tests
     test_black_holes.cpp
     test_view.cpp
     test_view_render.cpp
+    test_view_session.cpp
     test_pn_input.cpp
     test_post_newtonian.cpp
     test_pn_integrator.cpp
@@ -41,7 +42,9 @@ target_compile_definitions(eh_tests PRIVATE EH_SCENARIOS_DIR="${PROJECT_SOURCE_D
                                           EH_TEST_DATA_DIR="${PROJECT_SOURCE_DIR}/tests/data")
 
 include(Catch)
-catch_discover_tests(eh_tests DISCOVERY_MODE PRE_TEST)
+catch_discover_tests(eh_tests TEST_SPEC "~[perf]" DISCOVERY_MODE PRE_TEST)
+# Tests that measure wall-clock time are meaningless while other tests share the cores.
+catch_discover_tests(eh_tests TEST_SPEC "[perf]" DISCOVERY_MODE PRE_TEST PROPERTIES RUN_SERIAL TRUE)
 
 # Command-line interface, exercised as a real process.
 add_test(NAME cli_version COMMAND event-horizon --version)
@@ -115,3 +118,21 @@ eh_view_cli_error(bad_zoom "--zoom must be positive" --zoom 0)
 add_test(NAME cli_view_screenshot_missing_file
          COMMAND event-horizon-view screenshot ${CMAKE_CURRENT_BINARY_DIR}/does-not-exist.ehs)
 set_tests_properties(cli_view_screenshot_missing_file PROPERTIES WILL_FAIL TRUE)
+
+# Spec 004 A11: needs the OpenGL layer to be built; skips itself without a GL context.
+if(TARGET eh_view_gl)
+    add_executable(eh_view_gl_tests test_view_gl.cpp)
+    target_link_libraries(eh_view_gl_tests PRIVATE eh_view_gl Catch2::Catch2WithMain)
+    target_compile_definitions(eh_view_gl_tests PRIVATE EH_SCENARIOS_DIR="${PROJECT_SOURCE_DIR}/scenarios")
+    catch_discover_tests(eh_view_gl_tests DISCOVERY_MODE PRE_TEST PROPERTIES SKIP_RETURN_CODE 4)
+endif()
+
+# Spec 004 R18: without a display (or without the OpenGL layer) `replay` fails and points
+# to `screenshot`. On Windows and macOS a display cannot be taken away this way.
+if(NOT TARGET eh_view_gl OR (UNIX AND NOT APPLE))
+    add_test(NAME cli_view_replay_without_display
+             COMMAND ${CMAKE_COMMAND} -E env --unset=DISPLAY --unset=WAYLAND_DISPLAY
+                     $<TARGET_FILE:event-horizon-view> replay ${PROJECT_SOURCE_DIR}/tests/data/v2_snapshot.ehs)
+    set_tests_properties(cli_view_replay_without_display PROPERTIES
+                         PASS_REGULAR_EXPRESSION "error: .*event-horizon-view screenshot")
+endif()

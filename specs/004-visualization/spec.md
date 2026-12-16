@@ -112,7 +112,10 @@ Non-goals (each its own future spec if wanted):
 - R14. **OpenGL renderer.** OpenGL 3.3 core profile, instanced sprites, one draw call
   for the bodies and one for the trails per frame, no per-frame allocation after warm-up.
   Window creation and input go through GLFW. Resizing, minimising and high-DPI displays
-  work.
+  work. *Amended in milestone 3:* the bodies take two instanced draw calls over one
+  buffer, not one, because every glow is drawn below every disc (as in R15). The HUD's
+  merges, energy drift and validity indicators are read from the `diagnostics.csv` next to
+  the snapshot file, which does not carry them; without the file the HUD says so.
 - R15. **Software renderer.** A CPU rasteriser draws the same scene into an RGBA8 image:
   discs with anti-aliased edges, additive glow, trails as anti-aliased lines, the black
   hole effect of R8. It needs no GPU, no display and no OpenGL. It is deterministic:
@@ -231,6 +234,8 @@ in CI), and the pixel-exact criteria apply to the software renderer.
   viewer renders 60 frames of `figure-eight` offscreen and the read-back image is within
   2 levels per channel of the software renderer outside the glow region, or the test
   skips with a message when no context is available. [calibrate]
+  *Measured in milestone 3:* worst difference 2 levels over 60 frames at 320x180, glow
+  included (no region excluded), on llvmpipe (LLVM 20.1.2).
 
 ### Performance (measured on the development machine)
 - A12. Scene construction for 10,000 bodies with 200-point trails off takes under

@@ -1,0 +1,134 @@
+#pragma once
+
+#include <cstdint>
+#include <filesystem>
+#include <optional>
+#include <span>
+#include <string>
+
+#include "view/camera.hpp"
+#include "view/diagnostics_log.hpp"
+#include "view/frame_source.hpp"
+#include "view/image.hpp"
+#include "view/playback.hpp"
+#include "view/scene.hpp"
+#include "view/soft_renderer.hpp"
+
+namespace eh::view {
+
+/// What a key press can do.
+enum class Action {
+    TogglePlay, Step, Faster, Slower, Restart, Reframe, ToggleOrthographic,
+    TargetOrigin, TargetCenterOfMass, TargetMostMassive, FollowSelected,
+    SaveScreenshot, ToggleHelp, Quit,
+};
+
+struct KeyBinding {
+    Action action;
+    const char* key;          ///< name of the key, as shown to the user
+    const char* description;
+};
+
+/// The one table of keyboard bindings: the window, `--help` and the help overlay all
+/// read it (spec 004 R13).
+std::span<const KeyBinding> key_bindings();
+/// The key and mouse help as plain text.
+std::string controls_help();
+
+/// The body the user clicked on (spec 004 R12).
+struct SelectionInfo {
+    std::uint32_t id;
+    BodyKind kind;
+    double mass, radius, speed, distance_to_target;
+};
+
+/// Everything the HUD shows (spec 004 R11), as plain values.
+struct HudModel {
+    std::uint64_t step = 0;
+    double time = 0.0;
+    std::size_t bodies = 0;
+    std::size_t frame = 0, frame_count = 0;
+    bool playing = false;
+    double speed = 1.0;
+    std::string target;
+    bool has_diagnostics = false;
+    std::uint64_t merges = 0;
+    double energy_drift = 0.0;
+    std::optional<double> d_over_rs, v_over_c;
+    bool d_over_rs_bad = false, v_over_c_bad = false;  ///< outside the 1PN range: shown red
+    std::optional<SelectionInfo> selected;
+    std::string warning;  ///< e.g. an unreadable diagnostics file
+};
+
+/// The state of an interactive replay, without any window or graphics API: the loaded
+/// frame, playback, camera, follow target and selection. The window layer feeds it input
+/// and draws `scene()`.
+///
+/// All sizes and pointer coordinates are in framebuffer pixels, y down.
+class Session {
+public:
+    /// Opens a snapshot file and, if present, the `diagnostics.csv` in the same directory.
+    /// Shows frame 0, auto-framed. Throws IoError / ValidationError for a bad file.
+    Session(const std::filesystem::path& snapshots, int width, int height);
+
+    /// New framebuffer size; `pixel_scale` is framebuffer pixels per logical pixel (high
+    /// DPI), which scales the minimum sprite size. Non-positive sizes (a minimised
+    /// window) are ignored.
+    void resize(int width, int height, double pixel_scale = 1.0);
+
+    /// Advances playback by `dt` seconds, loads the frame to show and rebuilds the scene.
+    void update(double dt);
+
+    /// Performs an action. SaveScreenshot and Quit only raise a request for the window
+    /// layer to act on.
+    void apply(Action action);
+    bool quit_requested() const { return quit_; }
+    /// True once per SaveScreenshot action.
+    bool take_screenshot_request();
+    bool help_visible() const { return help_; }
+
+    void orbit_drag(double dx, double dy);
+    void pan_drag(double dx, double dy);
+    void scroll(double notches);  ///< positive moves closer
+    /// Selects the body under the pointer, or clears the selection in empty space.
+    void click(double x, double y);
+    void seek(std::size_t frame);
+    void set_speed(double speed) { playback_.set_speed(speed); }
+
+    const Scene& scene() const { return scene_; }
+    const Camera& camera() const { return camera_; }
+    const SnapshotFrame& frame() const { return frame_; }
+    HudModel hud() const;
+
+    /// The current view drawn by the software renderer (spec 004 R16).
+    Image render_image();
+
+private:
+    void load(std::size_t index);
+    void rebuild();
+    void set_target(TargetMode mode, std::uint32_t id = 0);
+
+    ReplaySource source_;
+    Playback playback_;
+    DiagnosticsLog diagnostics_;
+    std::string warning_;
+    SnapshotFrame frame_;
+    std::size_t loaded_ = 0;
+    int width_, height_;
+    SceneOptions options_;
+    Camera camera_;
+    TargetMode mode_ = TargetMode::CenterOfMass;
+    std::uint32_t follow_id_ = 0;
+    bool fell_back_ = false;
+    Vec3 pan_;  // user offset from the followed point
+    std::optional<std::uint32_t> selected_;
+    Scene scene_;
+    SoftRenderer renderer_;
+    bool quit_ = false, screenshot_ = false, help_ = false;
+};
+
+/// First path of the form `<dir>/event-horizon-<step>.png`, `...-<step>-2.png`, ... that
+/// does not exist yet, so saving a screenshot never overwrites a file.
+std::filesystem::path unused_screenshot_path(const std::filesystem::path& dir, std::uint64_t step);
+
+}  // namespace eh::view

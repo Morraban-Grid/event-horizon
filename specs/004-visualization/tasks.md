@@ -18,11 +18,11 @@ Legend: [ ] todo, [x] done. Each task lists the spec items it satisfies.
 - [x] T11. `event-horizon-view screenshot`, option validation, committed reference image, no-allocation and speed tests. (R16, A7, A10, A13, N3)
 
 ## Milestone 3: Interactive viewer
-- [ ] T12. GLFW window, glad, context creation, resize and high DPI, graceful absence. (R14, R18)
-- [ ] T13. GL sprite renderer (instanced) fed by the scene arrays. (R14)
-- [ ] T14. ImGui HUD, help overlay, selection panel. (R11, R12, R13)
-- [ ] T15. Controls: camera mouse and keys, playback, seek, save screenshot. (R10, R13, R16)
-- [ ] T16. `replay` command; OpenGL smoke test under llvmpipe. (R1, A11)
+- [x] T12. GLFW window, glad, context creation, resize and high DPI, graceful absence. (R14, R18)
+- [x] T13. GL sprite renderer (instanced) fed by the scene arrays. (R14)
+- [x] T14. ImGui HUD, help overlay, selection panel. (R11, R12, R13)
+- [x] T15. Controls: camera mouse and keys, playback, seek, save screenshot. (R10, R13, R16)
+- [x] T16. `replay` command; OpenGL smoke test under llvmpipe. (R1, A11)
 
 ## Milestone 4: Trails, black-hole look and level of detail in GL
 - [ ] T17. GL trails. (R7, R14)

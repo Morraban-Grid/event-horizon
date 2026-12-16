@@ -1,5 +1,5 @@
-// event-horizon-view: the viewer executable (spec 004). This file holds the commands that
-// need no graphics (screenshot); the interactive commands arrive with milestone 3.
+// event-horizon-view: the viewer executable (spec 004). `screenshot` always works; `replay`
+// needs a build with the OpenGL layer (EH_BUILD_VIEWER) and a display.
 
 #include <iostream>
 #include <string>
@@ -9,6 +9,10 @@
 #include "core/error.hpp"
 #include "view/png.hpp"
 #include "view/screenshot.hpp"
+#include "view/session.hpp"
+#ifdef EH_VIEW_HAS_GL
+#include "view/gl/viewer_app.hpp"
+#endif
 
 #ifndef EH_VERSION
 #define EH_VERSION "unknown"
@@ -58,6 +62,30 @@ int screenshot_command(ShotArgs& a) {
     return 0;
 }
 
+struct ReplayArgs {
+    std::string input;
+    std::string size = "1280x720";
+    int max_frames = 0;
+    std::string capture;
+};
+
+int replay_command(const ReplayArgs& a) {
+#ifdef EH_VIEW_HAS_GL
+    eh::view::gl::ReplayOptions options;
+    options.input = a.input;
+    eh::view::parse_size(a.size, options.width, options.height);
+    options.max_frames = a.max_frames;
+    options.capture = a.capture;
+    eh::view::gl::run_replay(options);
+    return 0;
+#else
+    (void)a;
+    throw eh::Error(
+        "this build has no interactive viewer (configure with -DEH_BUILD_VIEWER=ON). "
+        "`event-horizon-view screenshot` renders to a PNG without it");
+#endif
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -84,13 +112,23 @@ int main(int argc, char** argv) {
     sc->add_option("--threads", shot.options.threads, "Threads (0 = OpenMP default)")
         ->check(CLI::NonNegativeNumber);
 
+    ReplayArgs replay;
+    CLI::App* rp = app.add_subcommand("replay", "Play a snapshot file in a window");
+    rp->add_option("snapshots", replay.input, "Binary snapshot file (.ehs)")->required();
+    rp->add_option("--size", replay.size, "Window size WIDTHxHEIGHT")->capture_default_str();
+    rp->add_option("--exit-after", replay.max_frames, "Close after N displayed frames (for automated checks)")
+        ->check(CLI::NonNegativeNumber)->group("");
+    rp->add_option("--capture", replay.capture, "Save the last displayed frame as a PNG (with --exit-after)")
+        ->group("");
+    rp->footer(eh::view::controls_help());
+
     try {
         app.parse(argc, argv);
     } catch (const CLI::ParseError& e) {
         return app.exit(e);
     }
     try {
-        return screenshot_command(shot);
+        return rp->parsed() ? replay_command(replay) : screenshot_command(shot);
     } catch (const eh::Error& e) {
         std::cerr << "error: " << e.what() << '\n';
         return 1;

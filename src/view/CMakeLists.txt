@@ -20,6 +20,8 @@ add_library(eh_view STATIC
     soft_renderer.cpp
     png.cpp
     screenshot.cpp
+    diagnostics_log.cpp
+    session.cpp
 )
 target_link_libraries(eh_view PUBLIC eh_core)
 target_include_directories(eh_view PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/..)
@@ -41,3 +43,7 @@ foreach(tgt eh_core eh_view)
         message(FATAL_ERROR "${tgt} must not link a graphics library (spec 004 N1): ${libs}")
     endif()
 endforeach()
+
+if(EH_BUILD_VIEWER)
+    add_subdirectory(gl)
+endif()
