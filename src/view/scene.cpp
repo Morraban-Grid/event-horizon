@@ -77,33 +77,21 @@ void Scene::clear() {
     depth.clear();
     radius_px.clear();
     color.clear();
+    lenses.clear();
 }
 
-namespace {
-
-/// Screen-space lensing (spec 004 R8): a sprite behind a black hole and within 8 of its
-/// radii on screen is pushed away from it by `r^2 / d` pixels, at most `r`, as if its
-/// light were bent around the hole. An artistic effect, not general relativity.
-void apply_lensing(Scene& scene) {
-    constexpr auto kHole = static_cast<std::uint8_t>(BodyKind::BlackHole);
-    for (std::size_t h = 0; h < scene.size(); ++h) {
-        if (scene.kind[h] != kHole) continue;
-        const double r = scene.radius_px[h];
-        for (std::size_t k = 0; k < scene.size(); ++k) {
-            if (k == h || scene.kind[k] == kHole) continue;
-            if (scene.depth[k] < scene.depth[h]) continue;  // in front of the hole: not lensed
-            const double dx = scene.x[k] - scene.x[h];
-            const double dy = scene.y[k] - scene.y[h];
-            const double d = std::sqrt(dx * dx + dy * dy);
-            if (d >= 8.0 * r || d == 0.0) continue;
-            const double shift = std::min(r * r / d, r);
-            scene.x[k] += dx / d * shift;
-            scene.y[k] += dy / d * shift;
-        }
+void lens_point(const Scene& scene, double depth, double& x, double& y) {
+    for (const Scene::Lens& lens : scene.lenses) {
+        if (depth < lens.depth) continue;  // in front of the hole: not lensed
+        const double dx = x - lens.x;
+        const double dy = y - lens.y;
+        const double d = std::sqrt(dx * dx + dy * dy);
+        if (d >= 8.0 * lens.radius_px || d == 0.0) continue;
+        const double shift = std::min(lens.radius_px * lens.radius_px / d, lens.radius_px);
+        x += dx / d * shift;
+        y += dy / d * shift;
     }
 }
-
-}  // namespace
 
 void build_scene(const Bodies& bodies, const Camera& camera, const SceneOptions& options, Scene& out) {
     if (options.width <= 0 || options.height <= 0) throw ValidationError("image size must be positive");
@@ -145,7 +133,15 @@ void build_scene(const Bodies& bodies, const Camera& camera, const SceneOptions&
         out.color.push_back(body_color(bodies, c.body, scale));
     }
 
-    if (options.lensing) apply_lensing(out);
+    if (options.lensing) {
+        constexpr auto kHole = static_cast<std::uint8_t>(BodyKind::BlackHole);
+        for (std::size_t k = 0; k < out.size(); ++k) {
+            if (out.kind[k] == kHole) out.lenses.push_back({out.x[k], out.y[k], out.depth[k], out.radius_px[k]});
+        }
+        for (std::size_t k = 0; k < out.size(); ++k) {
+            if (out.kind[k] != kHole) lens_point(out, out.depth[k], out.x[k], out.y[k]);
+        }
+    }
 }
 
 std::optional<std::uint32_t> pick(const Scene& scene, double px, double py) {

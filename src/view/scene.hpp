@@ -54,6 +54,12 @@ struct Scene {
     int width = 0;
     int height = 0;
 
+    /// The black holes that bend light in this scene (empty with lensing off).
+    struct Lens {
+        double x, y, depth, radius_px;
+    };
+    std::vector<Lens> lenses;
+
     std::size_t size() const { return id.size(); }
     void clear();
 
@@ -70,6 +76,12 @@ struct Scene {
 /// and colours the sprites and orders them. Pure function of its inputs (spec 004 N2);
 /// reuses `out`'s storage.
 void build_scene(const Bodies& bodies, const Camera& camera, const SceneOptions& options, Scene& out);
+
+/// Moves a projected point at `depth` to where the scene's lenses make it appear (spec 004
+/// R8): a point behind a black hole and within 8 of its radii on screen is pushed away
+/// from it by `r^2 / d` pixels, at most `r`. Sprites and trails both go through this, so a
+/// star stays on its trail. An artistic effect, not general relativity.
+void lens_point(const Scene& scene, double depth, double& x, double& y);
 
 /// The body under the pixel `(px, py)`: the sprite whose centre is nearest to it among
 /// those whose disc contains it, ties by smaller id (spec 004 R12). Empty for empty space.

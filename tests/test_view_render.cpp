@@ -288,6 +288,35 @@ TEST_CASE("The black hole bends nearby light outwards, behind it only", "[view][
     CHECK(a.y[at(a, 2)] == c.y[ahead]);
 }
 
+TEST_CASE("A lensed star stays attached to the head of its trail", "[view][trails][R8]") {
+    TrailStore store(6);
+    Bodies b;
+    for (int k = 0; k < 6; ++k) {
+        b = Bodies{};
+        b.add(100.0, {0, 0, 0}, {}, 1.0, BodyKind::BlackHole);
+        b.add(1.0, {-5.0, 1.0 + 0.25 * k, 0}, {}, 0.0);  // moving behind the hole
+        store.update(b);
+    }
+    const Camera cam = front(20.0);
+    SceneOptions opt;
+    Scene scene, plain;
+    build_scene(b, cam, opt, scene);
+    build_trails(store, cam, opt, scene);
+    opt.lensing = false;
+    build_scene(b, cam, opt, plain);
+    std::size_t star = scene.id[0] == 1 ? 0 : 1;
+    std::size_t plain_star = plain.id[0] == 1 ? 0 : 1;
+    REQUIRE(std::hypot(scene.x[star] - plain.x[plain_star], scene.y[star] - plain.y[plain_star]) > 1.0);
+
+    // The newest segment of the star's trail (the hole's own trail has zero length) ends on the star.
+    double nearest = 1e300;
+    for (std::size_t k = 0; k < scene.seg_alpha.size(); ++k) {
+        if (scene.seg_alpha[k] != Catch::Approx(kTrailMaxAlpha)) continue;
+        nearest = std::min(nearest, std::hypot(scene.seg_x1[k] - scene.x[star], scene.seg_y1[k] - scene.y[star]));
+    }
+    CHECK(nearest < 0.01);
+}
+
 TEST_CASE("A7: the software renderer is deterministic across threads and runs", "[view][render][A7]") {
     DemoScene demo(400, 225);
     SoftRenderer renderer;

@@ -5,6 +5,12 @@
 
 namespace eh::view {
 
+namespace {
+// A black hole's own colour is black; its trail is drawn warm so it can be seen. No
+// ordinary body has this colour: it is not on the mass ramp.
+constexpr std::uint32_t kBlackHoleTrailColor = pack_rgba(255, 214, 150);
+}  // namespace
+
 TrailStore::TrailStore(std::size_t length) : length_(length) {}
 
 void TrailStore::clear() {
@@ -47,7 +53,7 @@ void TrailStore::update(const Bodies& bodies) {
         }
         seen_[slot] = 1;
         // A black hole's own colour is black; its trail is drawn warm so it can be seen.
-        color_[slot] = bodies.is_black_hole(i) ? pack_rgba(255, 214, 150) : colors_scratch_[i];
+        color_[slot] = bodies.is_black_hole(i) ? kBlackHoleTrailColor : colors_scratch_[i];
         float* p = pos_.data() + (static_cast<std::size_t>(slot) * length_ + head_[slot]) * 3;
         const Vec3 x = bodies.position(i);
         p[0] = static_cast<float>(x.x);
@@ -93,10 +99,12 @@ void build_trails(const TrailStore& store, const Camera& camera, const SceneOpti
         if (count < 2) continue;
         const std::size_t oldest = (store.head_[slot] + length - count) % length;
         const float* base = store.pos_.data() + static_cast<std::size_t>(slot) * length * 3;
+        const bool lensed = store.color_[slot] != kBlackHoleTrailColor;
         Projected prev;
         for (std::size_t k = 0; k < count; ++k) {
             const float* p = base + ((oldest + k) % length) * 3;
-            const Projected cur = project(view, {p[0], p[1], p[2]});
+            Projected cur = project(view, {p[0], p[1], p[2]});
+            if (lensed && cur.in_front) lens_point(scene, cur.depth, cur.x, cur.y);
             if (k > 0 && prev.in_front && cur.in_front) {
                 scene.seg_x0.push_back(prev.x);
                 scene.seg_y0.push_back(prev.y);
