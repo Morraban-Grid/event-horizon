@@ -455,7 +455,66 @@ TEST_CASE("Screenshot options: frames, times, trails and errors", "[view][screen
     }
 }
 
+TEST_CASE("Level of detail: above the threshold bodies are additive single pixels", "[view][render][R9]") {
+    Bodies b;
+    b.add(1.0, {0, 0.013, 0.011}, {}, 0.5);
+    b.add(1.0, {0, 0.013, 0.011}, {}, 0.5);
+    b.add(1.0, {0, 3.013, 0.011}, {}, 0.5);
+    SceneOptions opt;
+    opt.width = 400;
+    opt.height = 300;
+    opt.lod_threshold = 3;
+    const Camera cam = front(20.0);
+    Scene scene;
+    build_scene(b, cam, opt, scene);
+    CHECK_FALSE(scene.points);  // at the threshold: still discs
+
+    opt.lod_threshold = 2;
+    build_scene(b, cam, opt, scene);
+    REQUIRE(scene.points);
+    TrailStore trails(4);
+    trails.update(b);
+    b.set_position(2, {0, 4, 0});
+    trails.update(b);
+    build_trails(trails, cam, opt, scene);
+    CHECK(scene.seg_alpha.empty());  // no trails in this mode
+
+    SoftRenderer renderer;
+    Image img;
+    renderer.render(scene, img, 3);
+    std::size_t lit = 0;
+    for (int y = 0; y < img.height; ++y) {
+        for (int x = 0; x < img.width; ++x) if (luminance(img, x, y) > 20.0) ++lit;
+    }
+    CHECK(lit == 2);  // two coincident bodies share a pixel, the third has its own
+
+    // A black hole is still drawn in full.
+    b.add(100.0, {0, -3, 0}, {}, 1.0, BodyKind::BlackHole);
+    build_scene(b, cam, opt, scene);
+    REQUIRE(scene.points);
+    renderer.render(scene, img, 1);
+    lit = 0;
+    for (int y = 0; y < img.height; ++y) {
+        for (int x = 0; x < img.width; ++x) if (luminance(img, x, y) > 20.0) ++lit;
+    }
+    CHECK(lit > 100);
+}
+
 #ifndef EH_SLOW_BUILD
+TEST_CASE("A12: scene construction for 10,000 bodies takes under 2 ms", "[view][scene][A12][perf]") {
+    const Scenario s = load_scenario(scenario_file("plummer-10k"));
+    SceneOptions opt;
+    const Camera cam = auto_frame(s.bodies, 16.0 / 9.0);
+    Scene scene;
+    build_scene(s.bodies, cam, opt, scene);  // warm-up sizes the buffers
+    const int reps = 300;
+    const auto start = std::chrono::steady_clock::now();
+    for (int i = 0; i < reps; ++i) build_scene(s.bodies, cam, opt, scene);
+    const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count() / reps;
+    WARN("A12 measured: " << ms << " ms per frame, " << scene.size() << " sprites");
+    CHECK(ms < 2.0);
+}
+
 TEST_CASE("A13: a 1280x720 frame with 1,000 sprites and trails renders in under 100 ms", "[view][render][A13][perf]") {
     std::mt19937_64 rng(3);
     std::uniform_real_distribution<double> u(-8.0, 8.0);

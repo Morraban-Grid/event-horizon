@@ -165,6 +165,11 @@ void draw_hud(Session& session, double fps, const std::string& message) {
     if (h.v_over_c) ImGui::TextColored(h.v_over_c_bad ? red : normal, "v / c   %.3g", *h.v_over_c);
     ImGui::Text("fps     %.0f", fps);
     ImGui::Text("camera  %s", h.target.c_str());
+    ImGui::Text("trails  %s", h.points ? "off (too many bodies)" : h.trails ? "on" : "off");
+    if (h.black_hole) {
+        ImGui::Text("lensing %s", h.lensing ? "on" : "off");
+        ImGui::TextDisabled("black holes: artistic approximation,\nnot GR imaging");
+    }
     ImGui::Separator();
     if (ImGui::Button(h.playing ? "Pause" : "Play", ImVec2(60, 0))) session.apply(Action::TogglePlay);
     ImGui::SameLine();

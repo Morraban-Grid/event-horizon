@@ -14,7 +14,7 @@ namespace {
 constexpr double kOrbitRadiansPerPixel = 0.005;
 constexpr double kZoomPerNotch = 0.9;
 
-constexpr std::array<KeyBinding, 14> kBindings{{
+constexpr std::array<KeyBinding, 16> kBindings{{
     {Action::TogglePlay, "Space", "play / pause (at the end: play again)"},
     {Action::Step, "Right", "pause and step one frame"},
     {Action::Faster, "Up", "double the playback speed"},
@@ -26,6 +26,8 @@ constexpr std::array<KeyBinding, 14> kBindings{{
     {Action::TargetCenterOfMass, "2", "follow the centre of mass"},
     {Action::TargetMostMassive, "3", "follow the most massive body"},
     {Action::FollowSelected, "4", "follow the selected body"},
+    {Action::ToggleTrails, "T", "show / hide trails"},
+    {Action::ToggleLensing, "L", "black-hole lensing on / off"},
     {Action::SaveScreenshot, "S", "save the view as a PNG"},
     {Action::ToggleHelp, "H", "show / hide this help"},
     {Action::Quit, "Escape", "quit"},
@@ -63,6 +65,8 @@ Session::Session(const std::filesystem::path& snapshots, int width, int height)
         }
     }
     source_.next(frame_);
+    trails_on_ = frame_.bodies.size() <= kViewerTrailMaxBodies;
+    if (trails_on_) trails_.update(frame_.bodies);
     options_.width = width_;
     options_.height = height_;
     camera_ = auto_frame(frame_.bodies, static_cast<double>(width_) / height_, camera_);
@@ -79,8 +83,31 @@ void Session::resize(int width, int height, double pixel_scale) {
 
 void Session::load(std::size_t index) {
     if (index == loaded_) return;
-    source_.seek(index);
-    if (!source_.next(frame_)) throw IoError("snapshot file ended early");
+    if (!trails_on_) {
+        source_.seek(index);
+        if (!source_.next(frame_)) throw IoError("snapshot file ended early");
+    } else if (index > loaded_ && index - loaded_ < kViewerTrailLength) {
+        // Playing forwards: every frame in between is a point of the trails, also the
+        // ones that a high playback speed does not display.
+        source_.seek(loaded_ + 1);
+        for (std::size_t k = loaded_ + 1; k <= index; ++k) {
+            if (!source_.next(frame_)) throw IoError("snapshot file ended early");
+            trails_.update(frame_.bodies);
+        }
+    } else {
+        reload_with_trails(index);
+    }
+    loaded_ = index;
+}
+
+void Session::reload_with_trails(std::size_t index) {
+    trails_.clear();
+    const std::size_t first = index + 1 > kViewerTrailLength ? index + 1 - kViewerTrailLength : 0;
+    source_.seek(first);
+    for (std::size_t k = first; k <= index; ++k) {
+        if (!source_.next(frame_)) throw IoError("snapshot file ended early");
+        trails_.update(frame_.bodies);
+    }
     loaded_ = index;
 }
 
@@ -91,6 +118,7 @@ void Session::rebuild() {
         if (std::find(ids.begin(), ids.end(), *selected_) == ids.end()) selected_.reset();
     }
     build_scene(frame_.bodies, camera_, options_, scene_);
+    if (trails_on_) build_trails(trails_, camera_, options_, scene_);
 }
 
 void Session::update(double dt) {
@@ -126,6 +154,12 @@ void Session::apply(Action action) {
         case Action::FollowSelected:
             if (selected_) set_target(TargetMode::BodyId, *selected_);
             break;
+        case Action::ToggleTrails:
+            trails_on_ = !trails_on_;
+            if (trails_on_) reload_with_trails(loaded_);
+            else trails_.clear();
+            break;
+        case Action::ToggleLensing: options_.lensing = !options_.lensing; break;
         case Action::SaveScreenshot: screenshot_ = true; break;
         case Action::ToggleHelp: help_ = !help_; break;
         case Action::Quit: quit_ = true; break;
@@ -177,6 +211,11 @@ HudModel Session::hud() const {
     h.playing = playback_.playing();
     h.speed = playback_.speed();
     h.warning = warning_;
+    h.trails = trails_on_;
+    h.lensing = options_.lensing;
+    h.points = scene_.points;
+    h.black_hole = std::find(scene_.kind.begin(), scene_.kind.end(),
+                             static_cast<std::uint8_t>(BodyKind::BlackHole)) != scene_.kind.end();
     switch (mode_) {
         case TargetMode::Origin: h.target = "origin"; break;
         case TargetMode::CenterOfMass: h.target = "centre of mass"; break;

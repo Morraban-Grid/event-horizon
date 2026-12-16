@@ -181,6 +181,16 @@ void draw_segment(const Band& band, double x0, double y0, double x1, double y1, 
     }
 }
 
+void add_point(const Band& band, double cx, double cy, Rgb c) {
+    const double fx = std::floor(cx);
+    const double fy = std::floor(cy);
+    if (fx < 0.0 || fx >= band.width || fy < band.y0 || fy >= band.y1) return;
+    float* p = band.at(static_cast<int>(fx), static_cast<int>(fy));
+    p[0] += c.r;
+    p[1] += c.g;
+    p[2] += c.b;
+}
+
 std::uint8_t to_byte(float v) {
     const float c = std::min(1.0f, std::max(0.0f, v));
     return static_cast<std::uint8_t>(c * 255.0f + 0.5f);
@@ -210,7 +220,11 @@ void SoftRenderer::render(const Scene& scene, Image& image, int threads) {
         }
         for (std::size_t k = 0; k < scene.size(); ++k) {
             if (scene.kind[k] == kHole || !finite(scene.x[k]) || !finite(scene.y[k])) continue;
-            add_glow(band, scene.x[k], scene.y[k], scene.radius_px[k], unpack(scene.color[k]));
+            if (scene.points) {
+                add_point(band, scene.x[k], scene.y[k], unpack(scene.color[k]));
+            } else {
+                add_glow(band, scene.x[k], scene.y[k], scene.radius_px[k], unpack(scene.color[k]));
+            }
         }
         for (std::size_t k = 0; k < scene.seg_alpha.size(); ++k) {
             draw_segment(band, scene.seg_x0[k], scene.seg_y0[k], scene.seg_x1[k], scene.seg_y1[k],
@@ -220,7 +234,7 @@ void SoftRenderer::render(const Scene& scene, Image& image, int threads) {
             if (!finite(scene.x[k]) || !finite(scene.y[k])) continue;
             if (scene.kind[k] == kHole) {
                 draw_black_hole(band, scene.x[k], scene.y[k], scene.radius_px[k]);
-            } else {
+            } else if (!scene.points) {
                 draw_disc(band, scene.x[k], scene.y[k], scene.radius_px[k], unpack(scene.color[k]));
             }
         }

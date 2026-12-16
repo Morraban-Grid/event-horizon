@@ -10,7 +10,8 @@ namespace eh::view {
 /// Deterministic CPU renderer (spec 004 R15). Draws, in this order: the background, the
 /// soft glow of the ordinary sprites (additive), the trail segments (anti-aliased lines,
 /// alpha blended), then the sprites far to near: anti-aliased discs, and for a black hole
-/// a black disc with a bright ring and a faint halo (additive).
+/// a black disc with a bright ring and a faint halo (additive). In a scene with `points`
+/// set, ordinary sprites are one additive pixel each instead of a glow and a disc.
 ///
 /// The result depends only on the scene: every pixel is computed by one thread with the
 /// same operations in the same order, so the image is identical for any thread count.

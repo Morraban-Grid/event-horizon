@@ -13,6 +13,7 @@
 #include "view/playback.hpp"
 #include "view/scene.hpp"
 #include "view/soft_renderer.hpp"
+#include "view/trails.hpp"
 
 namespace eh::view {
 
@@ -20,7 +21,7 @@ namespace eh::view {
 enum class Action {
     TogglePlay, Step, Faster, Slower, Restart, Reframe, ToggleOrthographic,
     TargetOrigin, TargetCenterOfMass, TargetMostMassive, FollowSelected,
-    SaveScreenshot, ToggleHelp, Quit,
+    ToggleTrails, ToggleLensing, SaveScreenshot, ToggleHelp, Quit,
 };
 
 struct KeyBinding {
@@ -34,6 +35,11 @@ struct KeyBinding {
 std::span<const KeyBinding> key_bindings();
 /// The key and mouse help as plain text.
 std::string controls_help();
+
+/// Trail length of the viewer, in snapshot frames, and the body count above which trails
+/// start switched off (spec 004 R7).
+inline constexpr std::size_t kViewerTrailLength = 200;
+inline constexpr std::size_t kViewerTrailMaxBodies = 2000;
 
 /// The body the user clicked on (spec 004 R12).
 struct SelectionInfo {
@@ -51,6 +57,10 @@ struct HudModel {
     bool playing = false;
     double speed = 1.0;
     std::string target;
+    bool trails = false;
+    bool lensing = true;
+    bool points = false;      ///< level of detail is active
+    bool black_hole = false;  ///< a black hole is on screen
     bool has_diagnostics = false;
     std::uint64_t merges = 0;
     double energy_drift = 0.0;
@@ -105,6 +115,8 @@ public:
 
 private:
     void load(std::size_t index);
+    /// Loads frame `index` with the trails it has when reached from the frames before it.
+    void reload_with_trails(std::size_t index);
     void rebuild();
     void set_target(TargetMode mode, std::uint32_t id = 0);
 
@@ -123,6 +135,8 @@ private:
     Vec3 pan_;  // user offset from the followed point
     std::optional<std::uint32_t> selected_;
     Scene scene_;
+    TrailStore trails_{kViewerTrailLength};
+    bool trails_on_ = false;
     SoftRenderer renderer_;
     bool quit_ = false, screenshot_ = false, help_ = false;
 };

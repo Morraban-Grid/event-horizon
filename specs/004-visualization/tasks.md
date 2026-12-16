@@ -25,9 +25,9 @@ Legend: [ ] todo, [x] done. Each task lists the spec items it satisfies.
 - [x] T16. `replay` command; OpenGL smoke test under llvmpipe. (R1, A11)
 
 ## Milestone 4: Trails, black-hole look and level of detail in GL
-- [ ] T17. GL trails. (R7, R14)
-- [ ] T18. GL black-hole effect with parity against the software renderer. (R8, A11)
-- [ ] T19. Level of detail for large N; scene timing at 10,000 bodies. (R9, A12)
+- [x] T17. GL trails. (R7, R14)
+- [x] T18. GL black-hole effect with parity against the software renderer. (R8, A11)
+- [x] T19. Level of detail for large N; scene timing at 10,000 bodies. (R9, A12)
 
 ## Milestone 5: Live mode
 - [ ] T20. Triple-buffer hand-off with latest-wins policy; unit and stress tests. (R2, N2, A14)

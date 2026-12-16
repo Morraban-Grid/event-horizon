@@ -91,7 +91,7 @@ void build_trails(const TrailStore& store, const Camera& camera, const SceneOpti
     scene.seg_y1.clear();
     scene.seg_alpha.clear();
     scene.seg_color.clear();
-    if (store.length_ == 0) return;
+    if (store.length_ == 0 || scene.points) return;
     const ProjectionView view = make_view(camera, options.width, options.height);
     const std::size_t length = store.length_;
     for (std::uint32_t slot = 0; slot < store.count_.size(); ++slot) {

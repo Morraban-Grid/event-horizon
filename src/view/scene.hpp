@@ -16,6 +16,9 @@ struct SceneOptions {
     double min_pixels = 2.0;  ///< smallest sprite radius in pixels (spec 004 R6)
     /// The screen-space lensing offset around black holes (spec 004 R8).
     bool lensing = true;
+    /// Above this many visible bodies the scene switches to single-pixel points and has
+    /// no trails (spec 004 R9).
+    std::size_t lod_threshold = 20000;
 };
 
 /// Colour of every body of the frame as build_scene would give it (black holes black).
@@ -53,6 +56,9 @@ struct Scene {
     std::vector<std::uint32_t> seg_color;
     int width = 0;
     int height = 0;
+    /// Level of detail: ordinary sprites are single pixels, added to the image, with no
+    /// glow and no trails. Black holes are still drawn in full.
+    bool points = false;
 
     /// The black holes that bend light in this scene (empty with lensing off).
     struct Lens {

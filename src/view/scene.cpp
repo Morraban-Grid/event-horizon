@@ -78,6 +78,7 @@ void Scene::clear() {
     radius_px.clear();
     color.clear();
     lenses.clear();
+    points = false;
 }
 
 void lens_point(const Scene& scene, double depth, double& x, double& y) {
@@ -133,6 +134,7 @@ void build_scene(const Bodies& bodies, const Camera& camera, const SceneOptions&
         out.color.push_back(body_color(bodies, c.body, scale));
     }
 
+    out.points = out.size() > options.lod_threshold;
     if (options.lensing) {
         constexpr auto kHole = static_cast<std::uint8_t>(BodyKind::BlackHole);
         for (std::size_t k = 0; k < out.size(); ++k) {

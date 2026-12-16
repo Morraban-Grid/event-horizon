@@ -9,6 +9,7 @@
 #include "core/error.hpp"
 #include "io/binary_snapshot.hpp"
 #include "temp_dir.hpp"
+#include "view/screenshot.hpp"
 #include "view/session.hpp"
 
 using namespace eh;
@@ -208,4 +209,88 @@ TEST_CASE("Saved screenshots never overwrite a file", "[view][session][R16]") {
     CHECK(unused_screenshot_path(dir.path(), 7) == dir.file("event-horizon-7.png"));
     std::ofstream(dir.file("event-horizon-7.png")) << "x";
     CHECK(unused_screenshot_path(dir.path(), 7) == dir.file("event-horizon-7-2.png"));
+}
+
+TEST_CASE("Session: trails are the same however a frame is reached, and match screenshot", "[view][session][R7]") {
+    Recording rec;
+    Session played(rec.path, 320, 180);
+    played.apply(Action::TogglePlay);
+    CHECK(played.hud().trails);
+    for (std::size_t k = 1; k <= 3; ++k) played.seek(k);  // one frame at a time
+    const Image stepped = played.render_image();
+    CHECK(played.scene().seg_alpha.size() == 6);  // two bodies, four points each
+
+    Session jumped(rec.path, 320, 180);
+    jumped.apply(Action::TogglePlay);
+    jumped.seek(3);  // several frames at once, as at a high playback speed
+    CHECK(jumped.render_image().rgba == stepped.rgba);
+
+    jumped.seek(4);
+    jumped.seek(3);  // backwards
+    CHECK(jumped.scene().seg_alpha.size() == 6);
+
+    ScreenshotOptions o;
+    o.input = rec.path;
+    o.frame = 3;
+    o.width = 320;
+    o.height = 180;
+    o.trails = kViewerTrailLength;
+    Session fresh(rec.path, 320, 180);
+    fresh.apply(Action::TogglePlay);
+    fresh.apply(Action::TargetCenterOfMass);
+    fresh.seek(3);
+    // Same camera: screenshot frames the frame it renders, so re-frame here as well.
+    fresh.apply(Action::Reframe);
+    CHECK(fresh.render_image().rgba == render_screenshot(o).rgba);
+}
+
+TEST_CASE("Session: T hides the trails and brings them back complete", "[view][session][R7]") {
+    Recording rec;
+    Session s(rec.path, 320, 180);
+    s.apply(Action::TogglePlay);
+    s.seek(3);
+    s.apply(Action::ToggleTrails);
+    CHECK_FALSE(s.hud().trails);
+    CHECK(s.scene().seg_alpha.empty());
+    s.seek(2);
+    s.seek(3);
+    s.apply(Action::ToggleTrails);
+    CHECK(s.scene().seg_alpha.size() == 6);
+}
+
+TEST_CASE("Session: trails start off above 2,000 bodies", "[view][session][R7]") {
+    for (const std::size_t n : {kViewerTrailMaxBodies, kViewerTrailMaxBodies + 1}) {
+        eh::testing::TempDir dir;
+        {
+            BinarySnapshotWriter w(dir.file("s.ehs"));
+            SnapshotFrame f;
+            for (std::size_t i = 0; i < n; ++i) f.bodies.add(1.0, {static_cast<double>(i), 0, 0}, {});
+            w.write(f);
+            w.flush();
+        }
+        Session s(dir.file("s.ehs"), 320, 180);
+        CHECK(s.hud().trails == (n <= kViewerTrailMaxBodies));
+    }
+}
+
+TEST_CASE("Session: L toggles lensing and the HUD knows when a black hole is on screen", "[view][session][R8]") {
+    Recording plain;
+    CHECK_FALSE(Session(plain.path, 320, 180).hud().black_hole);
+
+    eh::testing::TempDir dir;
+    {
+        BinarySnapshotWriter w(dir.file("s.ehs"));
+        SnapshotFrame f;
+        f.bodies.add(100.0, {0, 0, 0}, {}, 0.5, BodyKind::BlackHole);
+        f.bodies.add(1.0, {0, 2, 0}, {});
+        w.write(f);
+        w.flush();
+    }
+    Session s(dir.file("s.ehs"), 320, 180);
+    CHECK(s.hud().black_hole);
+    CHECK(s.hud().lensing);
+    CHECK_FALSE(s.scene().lenses.empty());
+    s.apply(Action::ToggleLensing);
+    CHECK_FALSE(s.hud().lensing);
+    CHECK(s.scene().lenses.empty());
 }

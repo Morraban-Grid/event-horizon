@@ -85,7 +85,7 @@ Non-goals (each its own future spec if wanted):
   Memory is allocated once per body. Trails of more than 2,000 bodies are off by default.
 - R8. **Black-hole look.** A black hole is drawn as a black disc of its projected horizon
   radius with a bright ring slightly outside it and a soft glow; nearby sprites are
-  displaced radially by a lensing-like screen-space offset `~ r_s^2 / d` (clamped) so
+  and their trails are displaced radially by a lensing-like screen-space offset `~ r_s^2 / d` (clamped) so
   that light appears to bend. The HUD states "artistic approximation, not GR imaging"
   while a black hole is on screen. It is on by default and can be disabled.
 - R9. **Level of detail.** Above 20,000 visible bodies sprites are drawn as single-pixel
@@ -112,8 +112,10 @@ Non-goals (each its own future spec if wanted):
 - R14. **OpenGL renderer.** OpenGL 3.3 core profile, instanced sprites, one draw call
   for the bodies and one for the trails per frame, no per-frame allocation after warm-up.
   Window creation and input go through GLFW. Resizing, minimising and high-DPI displays
-  work. *Amended in milestone 3:* the bodies take two instanced draw calls over one
-  buffer, not one, because every glow is drawn below every disc (as in R15). The HUD's
+  work. *Amended in milestones 3 and 4:* the bodies take two instanced draw calls over one
+  buffer, not one, because every glow is drawn below every disc (as in R15), with the
+  trails in between. Blending happens in a half-float framebuffer that is converted to
+  8 bits once, as in the software renderer. The HUD's
   merges, energy drift and validity indicators are read from the `diagnostics.csv` next to
   the snapshot file, which does not carry them; without the file the HUD says so.
 - R15. **Software renderer.** A CPU rasteriser draws the same scene into an RGBA8 image:
@@ -236,10 +238,15 @@ in CI), and the pixel-exact criteria apply to the software renderer.
   skips with a message when no context is available. [calibrate]
   *Measured in milestone 3:* worst difference 2 levels over 60 frames at 320x180, glow
   included (no region excluded), on llvmpipe (LLVM 20.1.2).
+  *Measured in milestone 4*, with the half-float framebuffer: worst difference 1 level on
+  figure-eight, on a black hole with lensing and trails, on 11,700 crossing trail segments
+  and on a 25,000-body level-of-detail scene.
 
 ### Performance (measured on the development machine)
 - A12. Scene construction for 10,000 bodies with 200-point trails off takes under
   2 ms per frame on average with 4 threads. [calibrate]
+  *Measured in milestone 4:* 0.64 ms per frame on `plummer-10k` (9,817 visible). Scene
+  construction is serial, so the thread count does not enter.
 - A13. The software renderer draws 1,280x720 with 1,000 sprites and trails in under
   100 ms per frame. [calibrate]
   *Measured in milestone 2:* 20 ms per frame with 4 threads (571 visible sprites and 195,000
