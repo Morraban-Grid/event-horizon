@@ -30,10 +30,10 @@ Legend: [ ] todo, [x] done. Each task lists the spec items it satisfies.
 - [x] T19. Level of detail for large N; scene timing at 10,000 bodies. (R9, A12)
 
 ## Milestone 5: Live mode
-- [ ] T20. Triple-buffer hand-off with latest-wins policy; unit and stress tests. (R2, N2, A14)
-- [ ] T21. `LiveSource` over the run driver (`on_step` hook, no change to physics). (R2, R3)
-- [ ] T22. `run` command, `--pause-sim`, clean shutdown under 1 s. (R2, R10, N4, A16)
-- [ ] T23. TSan coverage of the hand-off and the viewer threads. (N6, A16)
+- [x] T20. Triple-buffer hand-off with latest-wins policy; unit and stress tests. (R2, N2, A14)
+- [x] T21. `LiveSource` over the run driver (`on_state` hook, no change to physics). (R2, R3)
+- [x] T22. `run` command, `--pause-sim`, clean shutdown under 1 s. (R2, R10, N4, A16)
+- [x] T23. TSan coverage of the hand-off and the viewer threads. (N6, A16)
 
 ## Milestone 6: Scenarios, docs and CI
 - [ ] T24. `tools/solar_system.py` and the `solar-system` scenario; ADR 0014 (source of the elements). (R21, A18)

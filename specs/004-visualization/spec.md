@@ -97,7 +97,9 @@ Non-goals (each its own future spec if wanted):
   frame in live), playback speed ×0.25 to ×16, restart, and in replay seek by frame
   (slider and keys). Pausing a live run pauses the *display*; the simulation continues
   unless `--pause-sim` is given, which stops the simulation thread (the thread waits on
-  a condition, it does not spin).
+  a condition, it does not spin). *Clarified in milestone 5:* playback speed and restart
+  are replay-only, since a live view always shows the newest frame. With `--pause-sim`,
+  a single step advances the simulation by one integrator step and shows the result.
 - R11. **HUD.** Step, time, body count, merges so far, energy drift, frames per second,
   playback speed, camera target, and for post-Newtonian runs the validity indicators of
   spec 003 R11 (`d / r_s`, `v / c`), turning red outside their range.
@@ -255,6 +257,8 @@ in CI), and the pixel-exact criteria apply to the software renderer.
   frames per second for 10 seconds, the simulation loses no steps (`steps_taken`
   identical to a headless run of the same scenario) and the viewer shows frames in
   strictly increasing step order, none repeated more than once.
+  *Measured in milestone 5:* 40.2 million steps in 10 s with 301 frames shown; a headless
+  run of the same number of steps ends in bitwise identical positions and velocities.
 
 ### Controls, live and quality
 - A15. Time controls: pause, step, speed and seek drive a headless `Playback` state
@@ -263,6 +267,8 @@ in CI), and the pixel-exact criteria apply to the software renderer.
 - A16. Closing during a live run ends the program in under 1 s (N4) and the output files
   of the run are valid up to the last frame written; ThreadSanitizer reports no race in
   the hand-off.
+  *Measured in milestone 5:* the viewer exits 0.15 s after a real Escape key press during
+  a live run (under Xvfb); ThreadSanitizer reports no race.
 - A17. N1 check: the build graph of `eh_core` has no graphics dependency; `EH_BUILD_VIEWER=OFF`
   builds and passes the spec 001 to 003 test suites with the same results as before.
 - A18. Scenarios: `solar-system` keeps the orbital periods of the eight planets within

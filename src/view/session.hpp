@@ -10,6 +10,7 @@
 #include "view/diagnostics_log.hpp"
 #include "view/frame_source.hpp"
 #include "view/image.hpp"
+#include "view/live_source.hpp"
 #include "view/playback.hpp"
 #include "view/scene.hpp"
 #include "view/soft_renderer.hpp"
@@ -68,9 +69,11 @@ struct HudModel {
     bool d_over_rs_bad = false, v_over_c_bad = false;  ///< outside the 1PN range: shown red
     std::optional<SelectionInfo> selected;
     std::string warning;  ///< e.g. an unreadable diagnostics file
+    bool live = false;
+    std::string simulation;  ///< live only: running, paused, finished or failed
 };
 
-/// The state of an interactive replay, without any window or graphics API: the loaded
+/// The state of an interactive replay or live view, without any window or graphics API: the loaded
 /// frame, playback, camera, follow target and selection. The window layer feeds it input
 /// and draws `scene()`.
 ///
@@ -80,6 +83,17 @@ public:
     /// Opens a snapshot file and, if present, the `diagnostics.csv` in the same directory.
     /// Shows frame 0, auto-framed. Throws IoError / ValidationError for a bad file.
     Session(const std::filesystem::path& snapshots, int width, int height);
+
+    /// Watches a live run, showing its initial state until start() is called. With
+    /// `pause_sim`, pausing also holds the simulation thread (spec 004 R10). Destroying
+    /// the session stops the run.
+    Session(std::unique_ptr<LiveSource> live, bool pause_sim, int width, int height);
+
+    /// Starts the simulation of a live session; does nothing for a replay.
+    void start();
+    /// Stops the simulation of a live session and waits for its files to be closed.
+    /// Throws eh::Error if the run failed.
+    void finish();
 
     /// New framebuffer size; `pixel_scale` is framebuffer pixels per logical pixel (high
     /// DPI), which scales the minimum sprite size. Non-positive sizes (a minimised
@@ -115,12 +129,18 @@ public:
 
 private:
     void load(std::size_t index);
+    void apply_live(Action action);
+    void take_live_frame();
     /// Loads frame `index` with the trails it has when reached from the frames before it.
     void reload_with_trails(std::size_t index);
     void rebuild();
     void set_target(TargetMode mode, std::uint32_t id = 0);
 
-    ReplaySource source_;
+    std::optional<ReplaySource> source_;  // exactly one of source_ and live_ is set
+    std::unique_ptr<LiveSource> live_;
+    bool pause_sim_ = false;
+    bool display_paused_ = false;
+    bool step_pending_ = false;
     Playback playback_;
     DiagnosticsLog diagnostics_;
     std::string warning_;

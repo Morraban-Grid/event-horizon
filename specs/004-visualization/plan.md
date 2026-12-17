@@ -15,7 +15,8 @@
   trail shaders, ImGui HUD. Links `eh_view`, GLFW and OpenGL; built only with
   `EH_BUILD_VIEWER`.
 - New executable `event-horizon-view` (`src/app/view_main.cpp`) with subcommands `replay`,
-  `run`, `screenshot`. `event-horizon` and `eh_core` are not touched (N1, N7).
+  `run`, `screenshot`. `event-horizon` is not touched; the only change to `eh_core` is an
+  optional observer hook in `RunOptions`, needed by live mode (N1, N7).
 - `tools/solar_system.py` generates the `solar-system` scenario from orbital elements;
   `tools/s2_scenario.py` generates `s2-sgr-a`.
 
@@ -32,8 +33,9 @@
    buffer converted to 8 bits once at the end; this file is compiled with
    `-ffp-contract=off` so FMA does not change results across machines.
 4. **Live hand-off.** The simulation thread writes into a small ring of frame buffers
-   (triple buffering: writing, ready, displaying) using the existing `SpscQueue` with a
-   "latest wins" policy. No locks in the hot path; frame data is copied once into the
+   (triple buffering: writing, ready, displaying) exchanged through one atomic. (Amended
+   in milestone 5: the first plan reused `SpscQueue`, but a FIFO delivers the oldest frame
+   and fills up, the opposite of "latest wins".) No locks in the hot path; frame data is copied once into the
    buffer. The simulation thread is the owner of the run; the viewer only observes.
 5. **Trails.** One ring buffer per body in a single contiguous array (`n x trail_length x 3`
    floats, allocated when the first frame arrives). Bodies are looked up by id through a

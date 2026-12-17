@@ -148,6 +148,7 @@ void draw_hud(Session& session, double fps, const std::string& message) {
     ImGui::SetNextWindowBgAlpha(0.6f);
     ImGui::Begin("Event Horizon", nullptr,
                  ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoCollapse);
+    if (h.live) ImGui::Text("live    %s", h.simulation.c_str());
     ImGui::Text("step    %llu", static_cast<unsigned long long>(h.step));
     ImGui::Text("time    %.6g", h.time);
     ImGui::Text("bodies  %zu", h.bodies);
@@ -174,18 +175,20 @@ void draw_hud(Session& session, double fps, const std::string& message) {
     if (ImGui::Button(h.playing ? "Pause" : "Play", ImVec2(60, 0))) session.apply(Action::TogglePlay);
     ImGui::SameLine();
     if (ImGui::Button("Step")) session.apply(Action::Step);
-    ImGui::SameLine();
-    if (ImGui::Button("Restart")) session.apply(Action::Restart);
-    int frame = static_cast<int>(h.frame);
-    ImGui::SetNextItemWidth(190);
-    if (ImGui::SliderInt("frame", &frame, 0, static_cast<int>(h.frame_count) - 1)) {
-        session.seek(static_cast<std::size_t>(frame));
-    }
-    float speed = static_cast<float>(h.speed);
-    ImGui::SetNextItemWidth(190);
-    if (ImGui::SliderFloat("speed", &speed, static_cast<float>(Playback::kMinSpeed),
-                           static_cast<float>(Playback::kMaxSpeed), "x%.2f", ImGuiSliderFlags_Logarithmic)) {
-        session.set_speed(speed);
+    if (!h.live) {
+        ImGui::SameLine();
+        if (ImGui::Button("Restart")) session.apply(Action::Restart);
+        int frame = static_cast<int>(h.frame);
+        ImGui::SetNextItemWidth(190);
+        if (ImGui::SliderInt("frame", &frame, 0, static_cast<int>(h.frame_count) - 1)) {
+            session.seek(static_cast<std::size_t>(frame));
+        }
+        float speed = static_cast<float>(h.speed);
+        ImGui::SetNextItemWidth(190);
+        if (ImGui::SliderFloat("speed", &speed, static_cast<float>(Playback::kMinSpeed),
+                               static_cast<float>(Playback::kMaxSpeed), "x%.2f", ImGuiSliderFlags_Logarithmic)) {
+            session.set_speed(speed);
+        }
     }
     if (h.selected) {
         ImGui::Separator();
@@ -219,19 +222,15 @@ Image read_framebuffer(int width, int height) {
     return image;
 }
 
-}  // namespace
-
-void run_replay(const ReplayOptions& options) {
-    // Open the file first: a bad path should be reported as such, display or not.
-    Session session(options.input, options.width, options.height);
-
+void run_window(Session& session, int width, int height, int max_frames,
+                const std::filesystem::path& capture) {
     Glfw glfw;
     glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
     glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
     glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
     glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, GLFW_TRUE);  // required on macOS
     glfwWindowHint(GLFW_SCALE_TO_MONITOR, GLFW_TRUE);
-    Window window(glfwCreateWindow(options.width, options.height, "Event Horizon", nullptr, nullptr));
+    Window window(glfwCreateWindow(width, height, "Event Horizon", nullptr, nullptr));
     if (!window) throw Error(kNoWindow);
     glfwMakeContextCurrent(window.get());
     if (!gladLoadGLLoader(reinterpret_cast<GLADloadproc>(glfwGetProcAddress))) throw Error(kNoWindow);
@@ -246,6 +245,7 @@ void run_replay(const ReplayOptions& options) {
     glfwSetScrollCallback(window.get(), on_scroll);
     Gui gui(window.get());
     GlRenderer renderer;
+    session.start();  // only now: without a window, a live run must not touch its output
 
     double previous = glfwGetTime();
     double fps = 0.0;
@@ -295,11 +295,30 @@ void run_replay(const ReplayOptions& options) {
         ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
 
         ++shown;
-        const bool last = options.max_frames > 0 && shown >= options.max_frames;
-        if (last && !options.capture.empty()) write_png(options.capture, read_framebuffer(fb_w, fb_h));
+        const bool last = max_frames > 0 && shown >= max_frames;
+        if (last && !capture.empty()) write_png(capture, read_framebuffer(fb_w, fb_h));
         glfwSwapBuffers(window.get());
         if (last) break;
     }
+}
+
+}  // namespace
+
+void run_replay(const ReplayOptions& options) {
+    // Open the file first: a bad path should be reported as such, display or not.
+    Session session(options.input, options.width, options.height);
+    run_window(session, options.width, options.height, options.max_frames, options.capture);
+}
+
+void run_live(const LiveOptions& options) {
+    Scenario scenario = load_scenario(options.scenario);
+    if (options.threads >= 0) scenario.gravity.threads = options.threads;
+    RunOptions run;
+    run.output_dir = options.output_dir;
+    Session session(std::make_unique<LiveSource>(std::move(scenario), std::move(run)),
+                    options.pause_sim, options.width, options.height);
+    run_window(session, options.width, options.height, options.max_frames, options.capture);
+    session.finish();
 }
 
 }  // namespace eh::view::gl

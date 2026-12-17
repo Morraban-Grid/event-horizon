@@ -92,6 +92,7 @@ class Run {
 public:
     Run(Scenario& s, const RunOptions& options, const Force& force)
         : s_(s),
+          options_(options),
           bodies_(s.bodies),
           gravity_(s.gravity),
           force_(force),
@@ -133,6 +134,19 @@ public:
         if (csv_) csv_->write(step, time, bodies_);
         if (binary_) binary_->write(step, time, bodies_);
         ++result_.snapshots_written;
+        last_snapshot_ = step;
+    }
+
+    /// Shows the current state to the observer. Returns false if it asked to stop; the
+    /// state has then been diagnosed and written, and the run finished.
+    bool observe(std::uint64_t step, double time) {
+        if (!options_.on_state) return true;
+        if (options_.on_state(step, time, bodies_, last_diagnostics_, last_drift_)) return true;
+        if (!diagnosed(step)) diagnose(step, time);
+        if (!last_snapshot_ || *last_snapshot_ != step) snapshot(step, time);
+        finish(step, time);
+        result_.stopped = true;
+        return false;
     }
 
     /// Diagnostics row, with the drift computed on E + lost_energy.
@@ -142,6 +156,8 @@ public:
                                                    energy_of(d) + collisions_.lost_energy());
         result_.max_energy_drift = std::max(result_.max_energy_drift, drift);
         track_validity(d);
+        last_diagnostics_ = d;
+        last_drift_ = drift;
         diagnostics_.write(step, time, d, drift, collisions_.lost_energy(), bodies_.size());
         last_diagnosed_ = step;
     }
@@ -181,6 +197,7 @@ public:
 
 private:
     Scenario& s_;
+    const RunOptions& options_;
     Bodies& bodies_;
     GravityParams gravity_;
     const Force& force_;
@@ -190,6 +207,9 @@ private:
     std::unique_ptr<AsyncSnapshotWriter> binary_;
     RunResult result_;
     std::optional<std::uint64_t> last_diagnosed_;
+    std::optional<std::uint64_t> last_snapshot_;
+    Diagnostics last_diagnostics_;
+    double last_drift_ = 0.0;
 };
 
 /// Fixed-step run with any integrator that works with force model F.
@@ -204,6 +224,7 @@ RunResult run_fixed(Scenario& s, const RunOptions& options, const Force& force) 
 
     run.diagnose(0, 0.0);
     run.snapshot(0, 0.0);
+    if (!run.observe(0, 0.0)) return std::move(run.result());
 
     for (std::size_t step = 1; step <= s.steps; ++step) {
         integrator.step(bodies, acc, force, s.dt);
@@ -219,6 +240,7 @@ RunResult run_fixed(Scenario& s, const RunOptions& options, const Force& force) 
         if (snap) run.snapshot(step, time);
         if (options.on_step) options.on_step(step, s.steps);
         if (options.on_time) options.on_time(time, static_cast<double>(s.steps) * s.dt);
+        if (!run.observe(step, time)) return std::move(run.result());
     }
 
     run.finish(s.steps, static_cast<double>(s.steps) * s.dt);
@@ -237,6 +259,7 @@ RunResult run_hermite_fixed(Scenario& s, const RunOptions& options, const Direct
 
     run.diagnose(0, 0.0);
     run.snapshot(0, 0.0);
+    if (!run.observe(0, 0.0)) return std::move(run.result());
 
     for (std::size_t step = 1; step <= s.steps; ++step) {
         integrator.step(bodies, acc, jerk, force, s.dt);
@@ -251,6 +274,7 @@ RunResult run_hermite_fixed(Scenario& s, const RunOptions& options, const Direct
         if (snap) run.snapshot(step, time);
         if (options.on_step) options.on_step(step, s.steps);
         if (options.on_time) options.on_time(time, static_cast<double>(s.steps) * s.dt);
+        if (!run.observe(step, time)) return std::move(run.result());
     }
 
     run.finish(s.steps, static_cast<double>(s.steps) * s.dt);
@@ -266,6 +290,7 @@ RunResult run_post_newtonian(Scenario& s, const RunOptions& options) {
 
     run.diagnose(0, 0.0);
     run.snapshot(0, 0.0);
+    if (!run.observe(0, 0.0)) return std::move(run.result());
 
     for (std::size_t step = 1; step <= s.steps; ++step) {
         integrator.step(bodies, force, s.dt);
@@ -277,6 +302,7 @@ RunResult run_post_newtonian(Scenario& s, const RunOptions& options) {
         if (snap) run.snapshot(step, time);
         if (options.on_step) options.on_step(step, s.steps);
         if (options.on_time) options.on_time(time, static_cast<double>(s.steps) * s.dt);
+        if (!run.observe(step, time)) return std::move(run.result());
     }
 
     run.finish(s.steps, static_cast<double>(s.steps) * s.dt);
@@ -295,6 +321,7 @@ RunResult run_adaptive(Scenario& s, const RunOptions& options, const DirectForce
 
     run.diagnose(0, 0.0);
     run.snapshot(0, 0.0);
+    if (!run.observe(0, 0.0)) return std::move(run.result());
 
     const int threads = s.gravity.threads;
     auto limit = [&](const Bodies& b) {
@@ -316,9 +343,14 @@ RunResult run_adaptive(Scenario& s, const RunOptions& options, const DirectForce
                 run.diagnose(steps, stepper.time());
             }
             if (options.on_time) options.on_time(stepper.time(), s.end_time);
+            // The step that reaches the output time is observed after its snapshot.
+            if (stepper.time() < target && !run.observe(steps, stepper.time())) {
+                return std::move(run.result());
+            }
         }
         if (!run.diagnosed(steps)) run.diagnose(steps, target);
         run.snapshot(steps, target);
+        if (!run.observe(steps, target)) return std::move(run.result());
         if (last) break;
     }
 

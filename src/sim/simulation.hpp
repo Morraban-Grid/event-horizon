@@ -26,6 +26,14 @@ struct RunOptions {
     /// Optional, called on the simulation thread after every step of any run with
     /// the current time and the end time.
     std::function<void(double time, double end_time)> on_time;
+    /// Optional observer of the run (spec 004 R2), called on the simulation thread with
+    /// the initial state and then after every completed step. `diagnostics` is the most
+    /// recent diagnostics row and `energy_drift` its drift; `bodies` is only valid during
+    /// the call. Return false to stop the run: it then writes a diagnostics row and a
+    /// snapshot of the state it stopped at, closes its files and returns normally.
+    std::function<bool(std::uint64_t step, double time, const Bodies& bodies,
+                       const Diagnostics& diagnostics, double energy_drift)>
+        on_state;
 };
 
 /// Outcome of a completed run.
@@ -43,6 +51,7 @@ struct RunResult {
     /// radii and the largest speed in units of c over all diagnostics rows.
     double min_d_over_rs = std::numeric_limits<double>::infinity();
     double max_v_over_c = 0.0;
+    bool stopped = false;  ///< RunOptions::on_state ended the run early.
 };
 
 /// A warning for the user when a post-Newtonian run left the range where 1PN is

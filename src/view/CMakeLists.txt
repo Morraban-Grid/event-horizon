@@ -22,6 +22,7 @@ add_library(eh_view STATIC
     screenshot.cpp
     diagnostics_log.cpp
     session.cpp
+    live_source.cpp
 )
 target_link_libraries(eh_view PUBLIC eh_core)
 target_include_directories(eh_view PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/..)

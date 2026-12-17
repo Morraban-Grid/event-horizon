@@ -32,6 +32,7 @@ add_executable(eh_tests
     test_view.cpp
     test_view_render.cpp
     test_view_session.cpp
+    test_view_live.cpp
     test_pn_input.cpp
     test_post_newtonian.cpp
     test_pn_integrator.cpp
@@ -135,4 +136,14 @@ if(NOT TARGET eh_view_gl OR (UNIX AND NOT APPLE))
                      $<TARGET_FILE:event-horizon-view> replay ${PROJECT_SOURCE_DIR}/tests/data/v2_snapshot.ehs)
     set_tests_properties(cli_view_replay_without_display PROPERTIES
                          PASS_REGULAR_EXPRESSION "error: .*event-horizon-view screenshot")
+endif()
+
+# Spec 004 R18: `run` without a display fails the same way, before writing anything.
+if(NOT TARGET eh_view_gl OR (UNIX AND NOT APPLE))
+    add_test(NAME cli_view_run_without_display
+             COMMAND ${CMAKE_COMMAND} -E env --unset=DISPLAY --unset=WAYLAND_DISPLAY
+                     $<TARGET_FILE:event-horizon-view> run ${PROJECT_SOURCE_DIR}/scenarios/two-body-circular.toml
+                     --out ${CMAKE_CURRENT_BINARY_DIR}/cli_out_no_display)
+    set_tests_properties(cli_view_run_without_display PROPERTIES
+                         PASS_REGULAR_EXPRESSION "error: .*(event-horizon-view screenshot)")
 endif()

@@ -1,5 +1,5 @@
 // event-horizon-view: the viewer executable (spec 004). `screenshot` always works; `replay`
-// needs a build with the OpenGL layer (EH_BUILD_VIEWER) and a display.
+// and `run` need a build with the OpenGL layer (EH_BUILD_VIEWER) and a display.
 
 #include <iostream>
 #include <string>
@@ -86,6 +86,36 @@ int replay_command(const ReplayArgs& a) {
 #endif
 }
 
+struct LiveArgs {
+    std::string scenario;
+    std::string out = "output";
+    std::string size = "1280x720";
+    int threads = -1;
+    bool pause_sim = false;
+    int max_frames = 0;
+    std::string capture;
+};
+
+int run_command(const LiveArgs& a) {
+#ifdef EH_VIEW_HAS_GL
+    eh::view::gl::LiveOptions options;
+    options.scenario = a.scenario;
+    options.output_dir = a.out;
+    options.threads = a.threads;
+    options.pause_sim = a.pause_sim;
+    eh::view::parse_size(a.size, options.width, options.height);
+    options.max_frames = a.max_frames;
+    options.capture = a.capture;
+    eh::view::gl::run_live(options);
+    return 0;
+#else
+    (void)a;
+    throw eh::Error(
+        "this build has no interactive viewer (configure with -DEH_BUILD_VIEWER=ON). "
+        "Run the scenario with `event-horizon run` and render it with `event-horizon-view screenshot`");
+#endif
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -122,12 +152,27 @@ int main(int argc, char** argv) {
         ->group("");
     rp->footer(eh::view::controls_help());
 
+    LiveArgs live;
+    CLI::App* rn = app.add_subcommand("run", "Run a scenario and watch it in a window");
+    rn->add_option("scenario", live.scenario, "Path to a scenario TOML file")->required();
+    rn->add_option("--out", live.out, "Output directory")->capture_default_str();
+    rn->add_option("--threads", live.threads, "Number of threads (0 = OpenMP default)")
+        ->check(CLI::NonNegativeNumber);
+    rn->add_option("--size", live.size, "Window size WIDTHxHEIGHT")->capture_default_str();
+    rn->add_flag("--pause-sim", live.pause_sim, "Pausing the view also pauses the simulation");
+    rn->add_option("--exit-after", live.max_frames, "Close after N displayed frames (for automated checks)")
+        ->check(CLI::NonNegativeNumber)->group("");
+    rn->add_option("--capture", live.capture, "Save the last displayed frame as a PNG (with --exit-after)")
+        ->group("");
+    rn->footer(eh::view::controls_help());
+
     try {
         app.parse(argc, argv);
     } catch (const CLI::ParseError& e) {
         return app.exit(e);
     }
     try {
+        if (rn->parsed()) return run_command(live);
         return rp->parsed() ? replay_command(replay) : screenshot_command(shot);
     } catch (const eh::Error& e) {
         std::cerr << "error: " << e.what() << '\n';
