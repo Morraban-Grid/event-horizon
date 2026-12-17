@@ -1,6 +1,7 @@
 // Spec 004, milestone 5: live mode (R2, R3, R10, N3, N4, N6, A14, A16).
 
 #include <catch2/catch_test_macros.hpp>
+#include <algorithm>
 #include <array>
 #include <chrono>
 #include <cstdint>

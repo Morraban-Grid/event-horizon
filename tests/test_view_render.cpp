@@ -1,6 +1,7 @@
 // Spec 004, milestone 2: trails, the software renderer, PNG and screenshots (R7, R8, R15 to R17,
 // A7 to A10, A13).
 
+#include <numbers>
 #include <algorithm>
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>

@@ -15,9 +15,31 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+      - name: Install the viewer's build dependencies, a virtual display and Mesa
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xorg-dev libgl-dev libgl1-mesa-dri xvfb
       - run: cmake --preset default
       - run: cmake --build --preset default --config Release
-      - run: ctest --preset default -C Release
+      # The viewer is optional for users, so a configure that drops it succeeds. Here it must not.
+      - name: Check that the interactive viewer was built
+        shell: bash
+        run: ctest --preset default -C Release -N | grep "OpenGL renderer matches the software renderer"
+      - if: runner.os != 'Linux'
+        run: ctest --preset default -C Release
+      - name: Test (Linux, with OpenGL on llvmpipe)
+        if: runner.os == 'Linux'
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        run: xvfb-run -a -s "-screen 0 1280x1024x24" ctest --preset default -C Release
+      # Without a context the OpenGL tests skip themselves; on Linux that would be a CI bug.
+      # Catch2 exits with a nonzero code when every selected test was skipped.
+      - name: Check that the OpenGL smoke test really ran
+        if: runner.os == 'Linux'
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        run: xvfb-run -a -s "-screen 0 1280x1024x24" ./build/default/tests/eh_view_gl_tests "[A11]"
 
   serial:
     name: serial fallback (no OpenMP)
