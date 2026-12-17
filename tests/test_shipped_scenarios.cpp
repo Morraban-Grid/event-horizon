@@ -8,6 +8,7 @@
 
 #include <cstring>
 
+#include "io/binary_snapshot.hpp"
 #include "io/scenario.hpp"
 #include "sim/simulation.hpp"
 #include "temp_dir.hpp"
@@ -32,13 +33,13 @@ TEST_CASE("Every shipped scenario parses", "[scenarios]") {
         CHECK_NOTHROW(eh::load_scenario(entry.path()));
         ++found;
     }
-    CHECK(found >= 8);
+    CHECK(found >= 10);
 }
 
 TEST_CASE("R10: the three built-in scenarios exist", "[scenarios]") {
     for (const char* name : {"two-body-circular", "figure-eight", "random-cluster", "plummer-10k",
                              "eccentric-kepler", "cold-collapse", "perihelion-precession",
-                             "black-hole-accretion"}) {
+                             "black-hole-accretion", "solar-system", "s2-sgr-a"}) {
         INFO(name);
         CHECK(std::filesystem::exists(scenario_path(name)));
     }
@@ -212,4 +213,117 @@ TEST_CASE("R14: black-hole-accretion swallows stars and the black hole keeps id 
     CHECK(r.final_bodies.mass(0) > 100.0);  // it absorbed at least one star
     CHECK(r.final_bodies.mass(0) <= 100.0 + 0.01 * static_cast<double>(r.merges) + 1e-12);
     CHECK_FALSE(eh::post_newtonian_validity_warning(r).empty());  // infall leaves the 1PN range
+}
+
+namespace {
+
+/// Mean orbital period of body `i` in years, from the least-squares slope of the mean
+/// longitude of its osculating orbit in Jacobi coordinates (relative to the centre of mass
+/// of the bodies before it), which is free of the Sun's reflex motion.
+double mean_period(const std::vector<eh::SnapshotFrame>& frames, std::size_t i, double G) {
+    const double two_pi = 2.0 * std::acos(-1.0);
+    double previous = 0.0, unwrapped = 0.0;
+    double n = 0, st = 0, sl = 0, stt = 0, stl = 0;
+    for (const eh::SnapshotFrame& f : frames) {
+        double inner = 0.0;
+        eh::Vec3 centre, centre_velocity;
+        for (std::size_t j = 0; j < i; ++j) {
+            inner += f.bodies.mass(j);
+            centre += f.bodies.mass(j) * f.bodies.position(j);
+            centre_velocity += f.bodies.mass(j) * f.bodies.velocity(j);
+        }
+        const eh::Vec3 r = f.bodies.position(i) - centre / inner;
+        const eh::Vec3 v = f.bodies.velocity(i) - centre_velocity / inner;
+        const double mu = G * (inner + f.bodies.mass(i));
+        const eh::Vec3 h = eh::cross(r, v);
+        const eh::Vec3 ev = eh::cross(v, h) / mu - r / eh::norm(r);
+        const double e = eh::norm(ev);
+        // All planets are close to the ecliptic and prograde: angles in the x-y plane.
+        const double peri = std::atan2(ev.y, ev.x);
+        const double nu = std::atan2(r.y, r.x) - peri;
+        const double E = 2.0 * std::atan2(std::sqrt(1 - e) * std::sin(nu / 2), std::sqrt(1 + e) * std::cos(nu / 2));
+        const double longitude = peri + E - e * std::sin(E);
+        if (n == 0) unwrapped = longitude;
+        else unwrapped += std::remainder(longitude - previous, two_pi);
+        previous = longitude;
+        n += 1;
+        st += f.time;
+        sl += unwrapped;
+        stt += f.time * f.time;
+        stl += f.time * unwrapped;
+    }
+    return two_pi / ((n * stl - st * sl) / (n * stt - st * st));
+}
+
+}  // namespace
+
+TEST_CASE("A18: solar-system keeps Kepler's third law and conserves energy", "[scenarios][A18]") {
+    eh::Scenario s = eh::load_scenario(scenario_path("solar-system"));
+    CHECK(s.integrator == eh::IntegratorKind::Yoshida4);
+    REQUIRE(s.bodies.size() == 9);
+    const double G = s.gravity.G;
+    const eh::Bodies initial = s.bodies;
+
+    eh::testing::TempDir dir;
+    eh::RunOptions options;
+    options.output_dir = dir.path();
+    options.write_csv = false;
+    const auto r = eh::run_simulation(std::move(s), options);
+    CHECK(r.max_energy_drift < 1e-8);
+    WARN("A18 solar-system: max energy drift " << r.max_energy_drift);
+
+    std::vector<eh::SnapshotFrame> frames;
+    eh::BinarySnapshotReader reader(dir.file("snapshots.ehs"));
+    for (eh::SnapshotFrame f; reader.read_next(f);) frames.push_back(f);
+    REQUIRE(frames.size() == 4001);
+
+    // Semi-major axes of the source table (au).
+    const double a[] = {0.38709927, 0.72333566, 1.00000261, 1.52371034,
+                        5.20288700, 9.53667594, 19.18916464, 30.06992276};
+    for (std::size_t i = 1; i <= 8; ++i) {
+        double mass = 0.0;  // the Sun and the planets up to this one
+        for (std::size_t j = 0; j <= i; ++j) mass += initial.mass(j);
+        const double kepler = std::sqrt(std::pow(a[i - 1], 3) / mass);
+        const double measured = mean_period(frames, i, G);
+        const double error = measured / kepler - 1.0;
+        WARN("planet " << i << ": period " << measured << " yr, Kepler " << kepler << " yr, error " << 100 * error << " %");
+        CHECK(std::abs(error) < 1e-3);
+    }
+}
+
+TEST_CASE("A18: s2-sgr-a precesses by the Schwarzschild angle", "[scenarios][A18][pn]") {
+    eh::Scenario s = eh::load_scenario(scenario_path("s2-sgr-a"));
+    CHECK(s.integrator == eh::IntegratorKind::PnVerlet);
+    CHECK(s.collisions);
+    REQUIRE(s.bodies.size() == 2);
+    REQUIRE(s.bodies.is_black_hole(0));
+    const double G = s.gravity.G, c = *s.speed_of_light;
+    const double mu = G * (s.bodies.mass(0) + s.bodies.mass(1));
+    auto runge_lenz = [mu](const eh::Bodies& b) {
+        const eh::Vec3 r = b.position(1) - b.position(0), v = b.velocity(1) - b.velocity(0);
+        return eh::cross(v, eh::cross(r, v)) / mu - r / eh::norm(r);
+    };
+    const eh::Vec3 before = runge_lenz(s.bodies);
+    const double e = eh::norm(before);
+    const double a = eh::norm(s.bodies.position(1) - s.bodies.position(0)) / (1 + e);
+    const double expected = 6 * std::acos(-1.0) * mu / (c * c * a * (1 - e * e));
+
+    eh::testing::TempDir dir;
+    eh::RunOptions options;
+    options.output_dir = dir.path();
+    options.write_csv = false;
+    options.write_binary = false;
+    const auto r = eh::run_simulation(std::move(s), options);
+    CHECK(r.merges == 0);
+    CHECK(eh::post_newtonian_validity_warning(r).empty());
+
+    const eh::Vec3 after = runge_lenz(r.final_bodies);
+    const double turned = std::atan2(before.x * after.y - before.y * after.x,
+                                     before.x * after.x + before.y * after.y);
+    const double arcmin = 180 * 60 / std::acos(-1.0);
+    WARN("A18 s2: " << turned / 10 * arcmin << " arcmin per orbit, formula " << expected * arcmin
+                    << ", max 1PN energy drift " << r.max_energy_drift);
+    CHECK(expected * arcmin == Approx(12.1).epsilon(0.02));
+    CHECK(turned / 10 == Approx(expected).epsilon(0.03));
+    CHECK(r.max_energy_drift < 5e-4);
 }

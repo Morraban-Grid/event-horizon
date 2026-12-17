@@ -153,9 +153,10 @@ Non-goals (each its own future spec if wanted):
   published source (recorded in the file header and in ADR 0014), converted by a script
   kept under `tools/`. Units: AU, solar masses, years with `G = 4 pi^2`. Integrator
   `yoshida4`, fixed step of 1/1000 of a year, 100 years.
-- R22. **`s2-sgr-a`**: the star S2 orbiting the black hole Sgr A* (`M = 4.3e6` solar
-  masses, `a = 1000` AU, `e = 0.88`, period 16 years, published values cited in the
-  header), with `speed_of_light` set to `c` in AU per year and `pn_verlet`. S2 is a
+- R22. **`s2-sgr-a`**: the star S2 orbiting the black hole Sgr A* (`M = 4.261e6` solar
+  masses, `a = 1031.3` AU, `e = 0.884649`, period 16.05 years, from Table E.1 of GRAVITY
+  Collaboration 2020, cited in the header; *amended in milestone 6:* the draft said
+  `a = 1000` AU, which with this mass would give a period of 15.3 years), with `speed_of_light` set to `c` in AU per year and `pn_verlet`. S2 is a
   1 solar mass test body. It runs for 10 periods with `collisions = true`; its
   pericentre (about 120 AU, about 1400 `r_s`) stays far from the horizon, so no
   accretion happens. The 1PN pericentre advance per orbit is
@@ -276,6 +277,10 @@ in CI), and the pixel-exact criteria apply to the software renderer.
   [calibrate]; `s2-sgr-a` advances its pericentre per orbit by the R22 formula within 3%
   (measured over 10 orbits from the Runge-Lenz vector, as in spec 003 A3) and conserves the 1PN
   energy as in spec 003 A4 [calibrate].
+  *Measured in milestone 6:* `solar-system` drift 6.4e-10, worst mean period 0.064% off
+  (Saturn; mean longitude in Jacobi coordinates, Kepler with the mass of the Sun and the
+  planets up to that one). `s2-sgr-a` advances 12.159 arcmin per orbit against 12.156 from
+  the formula, with a maximum relative 1PN energy drift of 4.0e-5.
 - A19. All new tests pass under ASan, UBSan and TSan, the no-allocation tests (N3) cover the
   scene construction and both renderers, and CI builds the viewer on Linux, Windows and macOS.
 
