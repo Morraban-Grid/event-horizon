@@ -39,10 +39,12 @@ TEST_CASE("A9: the horizon radius is within 1 ulp of 2 G M / c^2", "[black_hole]
         const double M = std::ldexp(mant(rng), expo(rng));
         const double c = std::ldexp(mant(rng), expo(rng));
         const double got = eh::horizon_radius(G, M, c);
-        // 2 G M / c^2 in long double is far more precise than a double ulp on x86; where
-        // long double is a double, the bound below is still the natural check.
-        const long double exact = 2.0L * G * M / (static_cast<long double>(c) * c);
-        CHECK(std::fabs(static_cast<long double>(got) - exact) <= ulp(got));
+        // |got - 2GM/c^2| <= ulp(got), multiplied through by c^2 and evaluated with
+        // error-free products. No long double: it is only 64 bits with MSVC and on ARM Macs.
+        const double gm = 2.0 * G * M, gm_low = std::fma(2.0 * G, M, -gm);
+        const double c2 = c * c, c2_low = std::fma(c, c, -c2);
+        const double residual = std::fma(got, c2, -gm) + (got * c2_low - gm_low);
+        CHECK(std::fabs(residual) <= ulp(got) * c2);
     }
     CHECK(eh::horizon_radius(2.0, 50.0, 100.0) == 0.02);
 }
