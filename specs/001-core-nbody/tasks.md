@@ -39,5 +39,5 @@ Legend: [ ] todo, [x] done. Each task lists the spec items it satisfies.
 - [x] T22. Document usage in README and finalize ADRs.
 
 ## Project-wide reminder
-- [ ] FINAL. After v0.4 (renderer), add screenshots of planets, stars and black
+- [x] FINAL. After v0.4 (renderer), add screenshots of planets, stars and black
   holes to README.md. Requested explicitly by the project owner; do not skip.

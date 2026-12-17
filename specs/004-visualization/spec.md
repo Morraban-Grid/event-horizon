@@ -1,6 +1,6 @@
 # 004 - Real-time visualization and new scenarios (v0.4)
 
-Status: Approved (2026-12-14). All recommendations of section 7 were accepted: OpenGL 3.3 + GLFW +
+Status: Implemented (v0.4, milestones 1-6). Approved 2026-12-14. All recommendations of section 7 were accepted: OpenGL 3.3 + GLFW +
 glad + Dear ImGui, a deterministic software renderer, replay first then live, an artistic
 black-hole effect, mean orbital elements, ImGui for the HUD. Section 8 questions stay open.
 

@@ -54,5 +54,5 @@ task of their own.
 - [x] T35. README, ADRs 0007 to 0009 finalized, spec amendments with measured values.
 
 ## Project-wide reminder
-- [ ] FINAL. After v0.4 (renderer), add screenshots of planets, stars and black
+- [x] FINAL. After v0.4 (renderer), add screenshots of planets, stars and black
   holes to README.md. Requested explicitly by the project owner; do not skip.
