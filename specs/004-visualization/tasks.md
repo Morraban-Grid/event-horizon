@@ -39,8 +39,8 @@ Legend: [ ] todo, [x] done. Each task lists the spec items it satisfies.
 - [x] T24. `tools/solar_system.py` and the `solar-system` scenario; ADR 0014 (source of the elements). (R21, A18)
 - [x] T25. `tools/s2_scenario.py` and the `s2-sgr-a` scenario; precession test. (R22, A18)
 - [ ] T26. CI: viewer build on three platforms, llvmpipe smoke test, sanitizers. (N5, N6, A19)
-- [ ] T27. README: viewer usage, key bindings, scenarios table; ADRs 0013 (software renderer), 0015 (graphics stack); spec amendments with measured values. (R13, R23, all)
-- [ ] T28. **README screenshots** of planets, stars and black holes (spec 003 FINAL reminder, requested by the project owner): generate them with `screenshot`, commit the PNGs under `docs/images/` and show them in the README.
+- [x] T27. README: viewer usage, key bindings, scenarios table; ADRs 0013 (software renderer), 0015 (graphics stack); spec amendments with measured values. (R13, R23, all)
+- [x] T28. **README screenshots** of planets, stars and black holes (spec 003 FINAL reminder, requested by the project owner): generate them with `screenshot`, commit the PNGs under `docs/images/` and show them in the README.
 
 ## Project-wide reminder
-- [ ] FINAL. Check that T28 is done before closing this spec.
+- [x] FINAL. Check that T28 is done before closing this spec.

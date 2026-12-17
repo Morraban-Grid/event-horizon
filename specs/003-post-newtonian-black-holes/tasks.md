@@ -41,5 +41,5 @@ Legend: [ ] todo, [x] done. Each task lists the spec items it satisfies.
   correct the explanation of the accretion energy drift in ADR 0012 and the scenario. (R12, A17)
 
 ## Project-wide reminder
-- [ ] FINAL. After v0.4 (renderer), add screenshots of planets, stars and black
+- [x] FINAL. After v0.4 (renderer), add screenshots of planets, stars and black
   holes to README.md. Requested explicitly by the project owner; do not skip.

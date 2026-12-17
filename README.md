@@ -3,11 +3,24 @@
 A headless-first simulator of orbits, planets, stars and black holes, written in
 modern C++20 with concurrent and parallel computing at its core.
 
-> Status: **v0.3 (1PN gravity and black holes)**. The project follows spec-driven development:
+> Status: **v0.4 (visualization)**. The project follows spec-driven development:
 > every feature starts as a specification under [`specs/`](specs/).
 
-## Features (v0.1)
+| | |
+|---|---|
+| ![The Sun and the inner planets with their orbits](docs/images/solar-system.png) | ![A star cluster of 10,000 stars](docs/images/star-cluster.png) |
+| **Planets**: `solar-system`, the inner Solar System | **Stars**: `plummer-10k`, a cluster of 10,000 stars |
+| ![Stars falling towards a black hole, with trails](docs/images/black-hole.png) | ![The precessing orbit of the star S2 around Sgr A*](docs/images/s2-sgr-a.png) |
+| **A black hole** and the stars falling into it: `black-hole-accretion` | **S2 around Sgr A\***: ten orbits, precessing 12 arcminutes each: `s2-sgr-a` |
 
+Rendered by the project itself, without a GPU (`tools/readme_screenshots.sh`). The look of
+the black holes is an artistic approximation, not general-relativistic imaging.
+
+## Features
+
+- Interactive viewer (OpenGL) for recorded and live runs, and a software renderer for
+  screenshots that needs no GPU or display.
+- Post-Newtonian (1PN) gravity and black holes, Barnes-Hut tree gravity, collisions.
 - Newtonian N-body gravity with Plummer softening, in natural units (G = 1).
 - Integrators: Leapfrog, Velocity Verlet and Yoshida4 (symplectic), and Hermite4 with an adaptive step (Aarseth criterion).
 - OpenMP-parallel force and energy computation with a serial fallback.
@@ -27,13 +40,15 @@ modern C++20 with concurrent and parallel computing at its core.
 | v0.1 | Point bodies, Velocity Verlet/Leapfrog, softened gravity, CSV/binary output, diagnostics | done |
 | v0.2 | Barnes-Hut, Yoshida4 and adaptive Hermite4 integrators, collisions and mergers | done ([spec 002](specs/002-scale-and-collisions/spec.md)) |
 | v0.3 | Post-Newtonian (1PN) gravity, black holes with an absorbing horizon | done ([spec 003](specs/003-post-newtonian-black-holes/spec.md)) |
-| v0.4 | Real-time visualization and more scenarios (Solar System, S2 around Sgr A*) | planned |
+| v0.4 | Real-time visualization and more scenarios (Solar System, S2 around Sgr A*) | done ([spec 004](specs/004-visualization/spec.md)) |
 
 ## Build
 
 Requirements: CMake 3.24+, a C++20 compiler (GCC 11+, Clang 14+, MSVC 19.30+)
 and network access on the first configure (dependencies are fetched with
-CMake `FetchContent`). OpenMP is optional.
+CMake `FetchContent`). OpenMP is optional. The interactive viewer also needs OpenGL
+and, on Linux, the X11 development headers (Debian/Ubuntu: `sudo apt install xorg-dev
+libgl-dev`); without them everything else still builds, screenshots included.
 
 ```sh
 cmake --preset default
@@ -59,6 +74,39 @@ build/default/src/event-horizon run cluster.toml
 
 `run` options: `--threads N` (0 = OpenMP default), `--out DIR`,
 `--format csv|binary|both`, `--diagnostics-interval N`.
+
+### Viewer
+
+```sh
+view=build/default/src/event-horizon-view
+
+# Watch a simulation while it runs (output goes to ./output, as with `event-horizon run`)
+$view run scenarios/black-hole-accretion.toml
+
+# Play back a finished run
+$view replay out/figure-eight/snapshots.ehs
+
+# Render one frame to a PNG; no GPU or display needed
+$view screenshot out/figure-eight/snapshots.ehs --frame 100 --trails 50 -o figure-eight.png
+```
+
+| Input | Action |
+|-------|--------|
+| Left drag / right drag / wheel | Orbit / pan / zoom |
+| Left click | Select a body and see its mass, radius and speed |
+| `Space` | Play or pause |
+| `Right` | Pause and step one frame |
+| `Up` / `Down` / `Home` | Faster / slower / back to the first frame (replay) |
+| `F` | Frame all bodies |
+| `O` | Perspective or orthographic |
+| `1` `2` `3` `4` | Look at the origin / centre of mass / most massive body / selected body |
+| `T` / `L` | Trails / black-hole lensing |
+| `S` | Save the view as a PNG |
+| `H` / `Escape` | Help / quit |
+
+A live view always shows the newest state, and the simulation does not wait for it. With
+`run --pause-sim`, `Space` also pauses the simulation and `Right` advances it one step.
+Closing the window stops the run; its output files are valid up to that point.
 
 ### Scenario files
 
@@ -112,6 +160,8 @@ without `hermite4`, `steps` with `adaptive`, and so on. Shipped scenarios live i
 | `eccentric-kepler` | e = 0.9 orbit for 20 periods, adaptive Hermite4 (6,809 steps), drift 1.7e-5 | 0.02 s |
 | `perihelion-precession` | 1PN: a planet at e = 0.5 advances its pericentre 0.2513 rad per orbit (c = 10, 10 orbits) | 0.05 s |
 | `black-hole-accretion` | A black hole (r_s = 0.02) and 40 stars; 7 stars are absorbed and the horizon grows. Triggers the 1PN validity warning on purpose | 5 s |
+| `solar-system` | The Sun and the eight planets for 100 years from J2000, Yoshida4, energy drift 6.4e-10 (ADR 0014) | under 1 s |
+| `s2-sgr-a` | 1PN: the star S2 around the Milky Way's central black hole, precessing 12.16 arcminutes per orbit (10 orbits) | about 1 s |
 | `cold-collapse` | 1,000 bodies at rest collapse and merge (993 mergers, 7 bodies left), `E + lost_energy` drift 1.3e-6 | 3.5 s |
 
 Regenerate or vary the cluster scenarios with `generate-cluster` (`--model`
@@ -209,7 +259,8 @@ src/core/    Vec3, Bodies (SoA), errors, threading helpers, lock-free SPSC queue
 src/physics/ Gravity, integrators, diagnostics
 src/io/      Scenarios (TOML), CSV and binary snapshots, async writer, cluster generator
 src/sim/     Simulation driver
-src/app/     Command-line interface
+src/view/    Viewer: scene, camera, software renderer, live mode; OpenGL layer in gl/
+src/app/     Command-line interfaces
 tests/       Unit, validation and end-to-end tests (Catch2)
 benchmarks/  Google Benchmark micro-benchmarks and the scaling report
 scenarios/   Ready-to-run scenario files
