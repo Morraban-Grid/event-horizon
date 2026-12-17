@@ -3,6 +3,10 @@
 # (spec 003 R9); the black hole keeps id 0 and its horizon grows with its mass. Expect the
 # validity warning: infalling stars reach v / c > 0.3 near the hole, where 1PN is only
 # qualitative. Total momentum is zero up to the stars' own.
+#
+# Expect a large relative energy drift too (about 8). Merges do not contribute to it: it is
+# the truncation error of 1PN close to the horizon, where G M / (c^2 r) is no longer small,
+# and a smaller dt does not reduce it. See ADR 0012.
 name = "black-hole-accretion"
 
 [simulation]

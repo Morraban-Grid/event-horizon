@@ -148,7 +148,8 @@ mass; `radius` must not be given). Its horizon radius is `r_s = 2GM/c²`. With
 `collisions = true`, a body that comes within `r_s + radius` is absorbed: the black hole
 keeps its id, gains the mass, momentum and centre of mass, and its horizon grows linearly
 with the new mass. Two black holes merge the same way. Bodies of radius 0 are never
-absorbed. This is a Newtonian-style accretion model on top of 1PN, **not** exact general
+absorbed. Expect a large energy drift in runs where bodies fall in: 1PN does not conserve
+energy that close to a horizon (ADR 0012). This is a Newtonian-style accretion model on top of 1PN, **not** exact general
 relativity: no light bending, no frame dragging, no gravitational waves. At the end of
 a run the CLI warns if any body came closer than `10 r_s` to a black hole or moved faster
 than `0.3 c`, where 1PN is no longer trustworthy. See ADR 0012.

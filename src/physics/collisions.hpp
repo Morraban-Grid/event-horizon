@@ -76,7 +76,7 @@ struct MergeReport {
 /// smaller id), whatever the masses, and the result is a black hole whose radius is
 /// `2 G M_total / c^2` (linear in mass). Two ordinary bodies merge as above. A body of
 /// radius 0 never collides, also not with a black hole (a point particle is not
-/// absorbed). `lost_energy` is the Newtonian bookkeeping of spec 002 also in 1PN runs.
+/// absorbed).
 ///
 /// Merged bodies are removed from `bodies` with their order preserved. Afterwards
 /// the caller must recompute accelerations and reset integrator caches.
@@ -86,7 +86,12 @@ struct MergeReport {
 /// can be negative: replacing two bodies by one point removes their mutual
 /// binding energy and moves mass relative to the others), computed exactly with the same softened potential as the
 /// force model (an O(N) sum per merge). Adding `lost_energy()` to the current
-/// total energy gives a conserved quantity between merges.
+/// total energy gives a quantity that merges do not change.
+///
+/// With a `speed_of_light` (a 1PN run) the energy is the 1PN one (spec 003 R12). It is
+/// not a sum over pairs, so it is measured on the whole system before and after the
+/// merges of a call: O(N^2), only in calls that merge, and serial so that the result
+/// is bitwise identical for any thread count.
 class CollisionSystem {
 public:
     /// `speed_of_light` is required for black holes to merge; it is the `c` of the run.
@@ -107,6 +112,7 @@ public:
 private:
     std::uint32_t find_owner(std::uint32_t i);
     double merge(Bodies& bodies, std::uint32_t a, std::uint32_t b);
+    double post_newtonian_energy(const Bodies& bodies) const;
 
     CollisionMethod method_;
     GravityParams gravity_;

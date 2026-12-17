@@ -232,3 +232,37 @@ TEST_CASE("A11: accretion is bitwise identical for 1, 2 and 4 threads", "[black_
         CHECK(r.lost_energy == ref.lost_energy);
     }
 }
+
+TEST_CASE("A17: merges do not move the 1PN energy plus lost_energy", "[black_hole][collisions][A17]") {
+    const double c = 20.0;
+    const eh::GravityParams g = gravity();
+    eh::Bodies b;
+    std::size_t expected_merges = 0;
+
+    b.add(100.0, {0, 0, 0}, {0.1, -0.2, 0.3}, eh::horizon_radius(1.0, 100.0, c), BodyKind::BlackHole);
+    b.add(3.0, {6, 1, 0}, {-1, 2, 0.5}, 0.1);    // bystander
+    b.add(2.0, {-5, 3, 2}, {0.5, -1, 1}, 0.1);   // bystander
+    SECTION("one absorption") {
+        b.add(1.0, {0.55, 0, 0}, {-5, 3, 1}, 0.1);
+        expected_merges = 1;
+    }
+    SECTION("two ordinary bodies") {
+        b.add(1.0, {2, -2, 1}, {2, 0, 1}, 0.2);
+        b.add(0.5, {2.1, -2, 1}, {-2, 1, 0}, 0.2);
+        expected_merges = 1;
+    }
+    SECTION("an absorption and an ordinary merge in the same stage") {
+        b.add(1.0, {0.55, 0, 0}, {-5, 3, 1}, 0.1);
+        b.add(1.0, {2, -2, 1}, {2, 0, 1}, 0.2);
+        b.add(0.5, {2.1, -2, 1}, {-2, 1, 0}, 0.2);
+        expected_merges = 2;
+    }
+
+    const double before = eh::compute_post_newtonian_diagnostics(b, g, c).pn_energy;
+    eh::CollisionSystem system(eh::CollisionMethod::Direct, g, c);
+    const eh::MergeReport report = system.resolve(b);
+    REQUIRE(report.merges == expected_merges);
+    const double after = eh::compute_post_newtonian_diagnostics(b, g, c).pn_energy;
+    CHECK(after + system.lost_energy() == Catch::Approx(before).epsilon(1e-12));
+    CHECK(system.lost_energy() == report.lost_energy);
+}

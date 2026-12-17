@@ -36,6 +36,10 @@ Legend: [ ] todo, [x] done. Each task lists the spec items it satisfies.
 - [x] T23. README, ADRs 0010 to 0012, spec amendments with measured values. (all)
 - [x] T24. Decide whether `speed_of_light` gets a default (section 8) and record it. (R1)
 
+## Amendment: 1PN merge bookkeeping
+- [x] T25. `lost_energy` measured with the 1PN energy in 1PN runs, with a regression test;
+  correct the explanation of the accretion energy drift in ADR 0012 and the scenario. (R12, A17)
+
 ## Project-wide reminder
 - [ ] FINAL. After v0.4 (renderer), add screenshots of planets, stars and black
   holes to README.md. Requested explicitly by the project owner; do not skip.

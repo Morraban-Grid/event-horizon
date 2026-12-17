@@ -18,8 +18,9 @@ checkable black-hole feature without claiming exact general relativity.
   ordinary bodies).
 - A body of radius 0 never collides, also not with a black hole. It is not absorbed.
   Giving test particles a tiny radius is the way to absorb them.
-- `lost_energy` keeps the Newtonian bookkeeping of spec 002 in 1PN runs. The energy drift
-  of accretion runs is therefore only indicative.
+- In 1PN runs `lost_energy` is measured with the 1PN energy, so merges do not move
+  `E + lost_energy`. (The first implementation used the Newtonian bookkeeping of spec 002;
+  in `black-hole-accretion` that caused about a quarter of the reported drift.)
 - Validity: diagnostics report `d / r_s` and `v / c`; the CLI warns after the run when
   `d / r_s < 10` or `v / c > 0.3`. It is a warning, not an error.
 - `speed_of_light` has no default and must always be explicit (spec 003 section 8,
@@ -28,6 +29,10 @@ checkable black-hole feature without claiming exact general relativity.
 
 ## Consequences
 - Results near the horizon are qualitative. The README and the validity warning say so.
+- Runs in which bodies fall in show a large energy drift. It is the truncation error of
+  1PN where `GM/(c^2 r)` is no longer small: in `black-hole-accretion` 98% of it builds up
+  while a star is within `10 r_s` of the hole, and it does not shrink with a 64 times
+  smaller time step. Away from strong fields the error scales as `1/c^4`, as it should.
 - The warning is printed once at the end of the run, not at the moment of crossing.
 - No frame dragging, spin, light bending or gravitational radiation (2.5PN is a separate
   future spec).

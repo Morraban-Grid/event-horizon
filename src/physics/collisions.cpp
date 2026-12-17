@@ -6,6 +6,7 @@
 
 #include "core/error.hpp"
 #include "core/parallel.hpp"
+#include "physics/diagnostics.hpp"
 #include "physics/post_newtonian.hpp"
 
 namespace eh {
@@ -282,6 +283,13 @@ double CollisionSystem::merge(Bodies& bodies, std::uint32_t a, std::uint32_t b) 
     return before - after;
 }
 
+double CollisionSystem::post_newtonian_energy(const Bodies& bodies) const {
+    // One thread: the parallel potential sum depends on the thread count by round-off.
+    GravityParams serial = gravity_;
+    serial.threads = 1;
+    return compute_post_newtonian_diagnostics(bodies, serial, *c_).pn_energy;
+}
+
 MergeReport CollisionSystem::resolve(Bodies& bodies) {
     if (!std::isfinite(gravity_.G) || gravity_.G <= 0.0) {
         throw ValidationError("gravitational constant G must be finite and positive");
@@ -304,6 +312,10 @@ MergeReport CollisionSystem::resolve(Bodies& bodies) {
     for (std::size_t i = 0; i < n; ++i) owner_[i] = static_cast<std::uint32_t>(i);
     consumed_.assign(n, 0);
 
+    // In a 1PN run the per-merge Newtonian differences are replaced by the difference
+    // of the 1PN energy of the whole system (spec 003 R12).
+    const double pn_before = c_ ? post_newtonian_energy(bodies) : 0.0;
+
     for (const CollisionPair& pair : pairs) {
         const std::uint32_t a = find_owner(pair.a);
         const std::uint32_t b = find_owner(pair.b);
@@ -317,6 +329,7 @@ MergeReport CollisionSystem::resolve(Bodies& bodies) {
     }
 
     bodies.remove_flagged(consumed_);
+    if (c_ && report.merges > 0) report.lost_energy = pn_before - post_newtonian_energy(bodies);
     lost_energy_ += report.lost_energy;
     total_merges_ += report.merges;
     return report;

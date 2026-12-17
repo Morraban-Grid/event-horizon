@@ -104,7 +104,11 @@ Non-goals (deferred, each its own future spec):
 - R12. **1PN conserved quantities.** With `speed_of_light` set, diagnostics report
   the 1PN energy and 1PN linear momentum (the quantities the EIH Lagrangian
   conserves) instead of the Newtonian ones; the Newtonian columns remain, and the
-  drift is computed on the 1PN energy plus `lost_energy`.
+  drift is computed on the 1PN energy plus `lost_energy`. In these runs `lost_energy`
+  is itself measured with the 1PN energy (`E_before - E_after` of the merges, both
+  including the `1/c^2` terms), so a merge does not move `E + lost_energy`. *(Amended
+  after milestone 5: the first implementation used the Newtonian bookkeeping of spec
+  002, which made `E + lost_energy` jump at every merge.)*
 - R13. Binary snapshot format v3: v2 plus a per-body flag array (`kind`: 0 ordinary,
   1 black hole). The writer produces v3; the reader still reads v1 and v2. The CSV
   gains a `kind` column.
@@ -201,6 +205,9 @@ are not allowed.
   existing tests of specs 001 and 002 pass unchanged).
 - A16. New tests pass under ASan, UBSan and TSan; the no-allocation tests (N3) cover
   the PN kernel and `pn_verlet`.
+- A17. In a 1PN run, the 1PN energy plus `lost_energy` is the same before and after a
+  collision stage (to 1e-12 relative), for absorptions and for merges of ordinary
+  bodies, including several merges in one stage.
 
 ## 7. Decisions needed from the project owner
 
